@@ -1,0 +1,85 @@
+{
+  "name": "drishti",
+  "displayName": "Drishti",
+  "description": "See a pull request \u2014 or your uncommitted work \u2014 as a graph of the functions it changes, with per-symbol diffs, code navigation, batched GitHub reviews and review threads with Claude Code sessions.",
+  "version": "0.1.0",
+  "publisher": "gurvinder-singh-yadav",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": [
+    "Visualization",
+    "Other"
+  ],
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "drishti.open",
+        "title": "Drishti: Open PR\u2026"
+      },
+      {
+        "command": "drishti.reviewLocal",
+        "title": "Drishti: Review Local Changes\u2026"
+      },
+      {
+        "command": "drishti.refresh",
+        "title": "Drishti: Refresh"
+      },
+      {
+        "command": "drishti.diagnostics",
+        "title": "Drishti: Show Diagnostics"
+      },
+      {
+        "command": "drishti.openMetrics",
+        "title": "Drishti: Open Metrics File"
+      }
+    ],
+    "configuration": {
+      "title": "Drishti",
+      "properties": {
+        "drishti.drishtiPath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to the drishti binary. Empty uses the one bundled with the extension."
+        },
+        "drishti.agentBusDb": {
+          "type": "string",
+          "default": "",
+          "description": "agent-bus SQLite DB for Claude session conversations. Empty: AGENT_BUS_DB of the agent-bus MCP server in ~/.claude.json, else ~/mcp-agent-bus/bus.db."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "sync-assets": "mkdir -p bin media && cp ../template.html media/template.html && cp ../engine/target/release/drishti bin/drishti",
+    "compile": "tsc -p .",
+    "package": "npm run sync-assets && npm run compile && vsce package --target darwin-arm64 -o drishti-$npm_package_version.vsix",
+    "smoke": "npm run compile && node out/test/runSmoke.js"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "@types/vscode": "1.95.0",
+    "@vscode/vsce": "4.1.1",
+    "typescript": "5.9.3",
+    "@vscode/test-electron": "3.1.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/gurvinder-singh-yadav/drishti"
+  },
+  "keywords": [
+    "pull request",
+    "code review",
+    "diff",
+    "graph",
+    "tree-sitter",
+    "github",
+    "claude"
+  ]
+}

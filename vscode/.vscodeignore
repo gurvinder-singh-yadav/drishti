@@ -1,0 +1,7 @@
+src/**
+node_modules/**
+tsconfig.json
+**/*.map
+*.vsix
+media/elk.bundled.js
+out/test/**

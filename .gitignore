@@ -1,0 +1,7 @@
+engine/target/
+vscode/node_modules/
+vscode/out/
+vscode/bin/
+vscode/media/template.html
+*.vsix
+.DS_Store

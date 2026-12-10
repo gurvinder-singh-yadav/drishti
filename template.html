@@ -1,0 +1,1255 @@
+<title>__TITLE__</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: full-bleed graph canvas; toolbar on top; file index slides in from the left (pinnable); diff drawer floats on the right. */
+:root {
+  --bg: #f3f4f1; --canvas: #fafbf9; --surface: #ffffff; --surface-2: #eceee9; --fg: #1c2321; --muted: #5d6763; --line: #d3d8d3;
+  --accent: #2f5d8a; --accent-soft: #dfe8f2;
+  --add: #2e7d4f; --add-bg: #e1f2e6; --mod: #a86a0c; --mod-bg: #fbefd6; --del: #b23a3a; --del-bg: #f8e0e0;
+  --ctx: #8a938f; --ctx-bg: #f0f1ee; --edge: #55625c; --group: #e7eae5;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121614; --canvas: #151a17; --surface: #1a201d; --surface-2: #232b27; --fg: #e4e9e6; --muted: #98a39e; --line: #333c38;
+  --accent: #7fb0e0; --accent-soft: #1d2c3b;
+  --add: #6fcf94; --add-bg: #173323; --mod: #e6b04f; --mod-bg: #3a2c10; --del: #ef7d7d; --del-bg: #3d1a1a;
+  --ctx: #7c8681; --ctx-bg: #1f2522; --edge: #8e9a95; --group: #1c2320; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #121614; --canvas: #151a17; --surface: #1a201d; --surface-2: #232b27; --fg: #e4e9e6; --muted: #98a39e; --line: #333c38;
+  --accent: #7fb0e0; --accent-soft: #1d2c3b;
+  --add: #6fcf94; --add-bg: #173323; --mod: #e6b04f; --mod-bg: #3a2c10; --del: #ef7d7d; --del-bg: #3d1a1a;
+  --ctx: #7c8681; --ctx-bg: #1f2522; --edge: #8e9a95; --group: #1c2320; color-scheme: dark }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 14px; line-height: 1.45; display: flex; flex-direction: column; overflow: hidden; }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 16px; border-bottom: 1px solid var(--line); background: var(--surface); position: relative; z-index: 5; }
+.top .title { display: flex; flex-direction: column; min-width: 0; flex: 1 1 260px; }
+.top .title a { color: var(--fg); font-weight: 600; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top .title a:hover { text-decoration: underline; }
+.top .title small { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pill { font-family: var(--font-mono); font-size: 12px; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 4px 10px; cursor: pointer; font-size: 13px; white-space: nowrap; }
+.btn:hover { background: var(--surface-2); }
+.btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.tog { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--muted); white-space: nowrap; cursor: pointer; }
+.search { position: relative; flex: 1 1 240px; max-width: 380px; }
+.search input { width: 100%; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.results { position: absolute; left: 0; right: 0; top: calc(100% + 4px); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 14px 30px -14px rgba(0,0,0,.35); max-height: 360px; overflow: auto; padding: 4px; }
+.res { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 8px; align-items: center; width: 100%; text-align: left; border: 0; background: none; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.res.on, .res:hover { background: var(--surface-2); }
+.res .nm { font-family: var(--font-mono); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.res .pt { grid-column: 2; font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.res .kind { font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+
+.main { position: relative; flex: 1; min-height: 0; display: flex; }
+#cy { flex: 1; min-width: 0; background: var(--canvas); }
+.legend { position: absolute; left: 12px; bottom: 10px; display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 12px; color: var(--muted); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; pointer-events: none; max-width: calc(100% - 24px); }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+.sw { width: 11px; height: 11px; border-radius: 3px; border: 2px solid; display: inline-block; }
+.sw.added { background: var(--add-bg); border-color: var(--add); } .sw.modified { background: var(--mod-bg); border-color: var(--mod); }
+.sw.deleted { background: var(--del-bg); border-color: var(--del); } .sw.unchanged { background: var(--ctx-bg); border-color: var(--ctx); border-style: dashed; }
+
+/* File index */
+.index { width: 320px; flex: none; background: var(--surface); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+.index.float { position: absolute; left: 0; top: 0; bottom: 0; z-index: 4; box-shadow: 14px 0 30px -18px rgba(0,0,0,.4); }
+.index header { display: flex; align-items: center; gap: 8px; padding: 10px 12px 6px; }
+.index header h2 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; margin: 0; flex: 1; color: var(--muted); }
+.index .filter { margin: 0 12px 8px; padding: 5px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.index .sortbar { display: flex; gap: 6px; padding: 0 12px 8px; flex-wrap: wrap; }
+.index .sortbar .btn { font-size: 12px; padding: 2px 8px; }
+.tree { overflow: auto; padding: 0 6px 12px; flex: 1; }
+.frow, .srow { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 8px; align-items: center; width: 100%; text-align: left; border: 0; background: none; border-radius: 6px; cursor: pointer; }
+.frow { padding: 6px 6px; margin-top: 4px; }
+.frow .p { font-family: var(--font-mono); font-size: 12px; overflow-wrap: anywhere; }
+.frow .p b { font-weight: 500; }
+.srow { padding: 3px 6px 3px 24px; font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+.srow .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); }
+.frow:hover, .srow:hover, .frow.on, .srow.on { background: var(--surface-2); }
+/* Review state */
+.fwrap { display: grid; grid-template-columns: 22px minmax(0,1fr); gap: 4px; align-items: center; margin-top: 4px; }
+.fwrap .frow { margin-top: 0; }
+.rvbtn { width: 20px; height: 20px; padding: 0; border: 1.5px solid var(--line); border-radius: 5px; background: var(--surface); cursor: pointer; font-size: 12px; line-height: 1; color: transparent; }
+.rvbtn:hover { border-color: var(--add); color: var(--add); }
+.rvbtn[aria-pressed="true"] { background: var(--add); border-color: var(--add); color: #fff; }
+.rvbtn.stale { border-color: var(--mod); border-style: dashed; }
+.frow.reviewed, .srow.reviewed { opacity: .55; }
+.frow.reviewed .p b { text-decoration: line-through; text-decoration-color: var(--add); }
+.btn.rv-on { background: var(--add-bg); border-color: var(--add); color: var(--add); }
+.stale-note { font-size: 12px; color: var(--mod); }
+#prReview.done { color: var(--add); border-color: var(--add); background: var(--add-bg); }
+.sw.reviewed { background: var(--surface); border-color: var(--add); opacity: .5; }
+.dot { width: 8px; height: 8px; border-radius: 50%; }
+.dot.added { background: var(--add); } .dot.modified { background: var(--mod); } .dot.deleted { background: var(--del); } .dot.unchanged { background: var(--ctx); }
+.num { font-family: var(--font-mono); font-size: 11px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.num .a { color: var(--add); } .num .d { color: var(--del); } .num .t { color: var(--accent); }
+.ctxhead { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 12px 6px 2px; }
+
+/* Drawer */
+.drawer { position: absolute; right: 14px; top: 14px; bottom: 14px; width: min(520px, calc(100% - 28px)); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 18px 40px -16px rgba(0,0,0,.4); display: flex; flex-direction: column; z-index: 3; min-height: 0; }
+.drawer .dh { display: flex; gap: 10px; align-items: flex-start; padding: 14px 14px 10px; border-bottom: 1px solid var(--line); }
+.drawer .dh .meta { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.drawer .name { font-family: var(--font-mono); font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
+.drawer .loc { font-family: var(--font-mono); font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.drawer .loc a { color: var(--accent); }
+.drawer .body { overflow: auto; padding: 12px 14px 16px; display: grid; gap: 14px; align-content: start; }
+.st { display: inline-block; font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; padding: 1px 7px; border-radius: 4px; justify-self: start; }
+.st.added { color: var(--add); background: var(--add-bg); } .st.modified { color: var(--mod); background: var(--mod-bg); }
+.st.deleted { color: var(--del); background: var(--del-bg); } .st.unchanged { color: var(--ctx); background: var(--ctx-bg); }
+.sec h3 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
+.links { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-family: var(--font-mono); font-size: 12px; border: 1px solid var(--line); background: var(--surface-2); border-radius: 6px; padding: 2px 8px; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip:hover { border-color: var(--accent); }
+.thread { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.thread .th { display: flex; gap: 8px; align-items: center; padding: 6px 10px; background: var(--surface-2); font-size: 12px; color: var(--muted); }
+.thread .th a { margin-left: auto; color: var(--accent); }
+.state { font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.state.open { color: var(--mod); } .state.resolved { color: var(--add); }
+.cmt { padding: 8px 10px; border-top: 1px solid var(--line); font-size: 13px; }
+.cmt .who { font-weight: 600; font-size: 12px; } .cmt .who span { color: var(--muted); font-weight: 400; }
+.cmt .txt { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 2px; }
+.cmt.more { color: var(--accent); cursor: pointer; font-size: 12px; }
+pre.diff { margin: 0; font-family: var(--font-mono); font-size: 12px; line-height: 1.55; border: 1px solid var(--line); border-radius: 8px; overflow: auto; background: var(--surface); max-height: none; }
+pre.diff span { display: block; padding: 0 10px; white-space: pre; min-width: max-content; }
+pre.diff .a { background: var(--add-bg); } pre.diff .d { background: var(--del-bg); }
+pre.diff .h { color: var(--accent); background: var(--surface-2); } pre.diff .f { color: var(--muted); }
+.empty { color: var(--muted); font-size: 13px; margin: 0; }
+.kv { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
+.kv div { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.kv b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+.kv small { color: var(--muted); font-size: 11.5px; }
+.toplist { display: grid; gap: 2px; }
+.toplist button { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 8px; align-items: center; text-align: left; background: none; border: 0; padding: 5px 6px; border-radius: 6px; cursor: pointer; font-family: var(--font-mono); font-size: 12px; }
+.toplist button:hover { background: var(--surface-2); }
+.toplist .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Code view (VS Code only) */
+.drawer.wide { width: min(1000px, calc(100% - 28px)); }
+pre.code { margin: 0; font-family: var(--font-mono); font-size: 12px; line-height: 1.55; border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; background: var(--surface); }
+pre.code .cl { display: flex; min-width: max-content; }
+pre.code .gut { flex: none; width: 4.5em; padding: 0 8px; text-align: right; color: var(--muted); user-select: none; cursor: pointer; border-right: 1px solid var(--line); }
+pre.code .src { padding: 0 10px; white-space: pre; }
+pre.code .cl.add { background: var(--add-bg); } pre.code .cl.add .gut { color: var(--add); }
+pre.code .cl.chg .gut { box-shadow: inset -3px 0 0 var(--mod); }
+pre.code .cl.flash { background: var(--accent-soft); }
+pre.code .cl.sel .gut { background: var(--accent); color: var(--surface); }
+pre.code .tk { cursor: pointer; border-radius: 3px; }
+pre.code .tk:hover { text-decoration: underline; text-decoration-color: var(--accent); }
+pre.code .tk.hit { background: var(--mod-bg); box-shadow: 0 0 0 1px var(--mod); }
+#tokMenu { position: fixed; z-index: 30; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 24px -10px rgba(0,0,0,.4); padding: 4px; display: grid; min-width: 180px; }
+#tokMenu .t { font-family: var(--font-mono); font-size: 12px; color: var(--muted); padding: 4px 10px; }
+#tokMenu button { text-align: left; border: 0; background: none; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+#tokMenu button:hover { background: var(--surface-2); }
+.navbar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.reslist { display: grid; gap: 2px; max-height: 260px; overflow: auto; }
+.reslist button { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; width: 100%; text-align: left; border: 0; background: none; padding: 5px 6px; border-radius: 6px; cursor: pointer; font-family: var(--font-mono); font-size: 12px; }
+.reslist button:hover { background: var(--surface-2); }
+.reslist .p { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 420px; }
+
+/* Claude conversations (VS Code only) */
+.cthread { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.cthread .th { display: flex; gap: 8px; align-items: center; padding: 6px 10px; background: var(--surface-2); font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+.cthread .th b { color: var(--fg); font-family: var(--font-mono); font-weight: 500; }
+.cthread .th .go { margin-left: auto; }
+.cmsg { padding: 8px 10px; border-top: 1px solid var(--line); font-size: 13px; }
+.cmsg .who { font-size: 12px; font-weight: 600; }
+.cmsg.mine .who { color: var(--accent); } .cmsg.claude .who { color: var(--add); }
+.cmsg .txt { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 2px; font-family: var(--font-body); }
+.wait { color: var(--mod); font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
+.answered { color: var(--add); font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
+.prompt { white-space: pre-wrap; font-family: var(--font-mono); font-size: 11.5px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; max-height: 180px; overflow: auto; }
+#claudeBtn.new { border-color: var(--add); color: var(--add); background: var(--add-bg); }
+
+/* Comments + review (VS Code only) */
+pre.diff span.ln { cursor: pointer; }
+pre.diff span.ln:hover { box-shadow: inset 3px 0 0 var(--line); }
+pre.diff span.sel { box-shadow: inset 3px 0 0 var(--accent); background: var(--accent-soft); }
+.cbox { display: grid; gap: 6px; border: 1px solid var(--line); border-radius: 8px; padding: 10px; background: var(--surface-2); }
+.cbox textarea, #rvSummary { width: 100%; min-height: 70px; resize: vertical; font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--fg); box-sizing: border-box; }
+.cbox .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.cbox .tgt { font-family: var(--font-mono); font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.btn.danger { color: var(--del); }
+.btn.armed { outline: 2px solid var(--mod); }
+.pend { display: grid; gap: 6px; }
+.pend .it { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: grid; gap: 4px; font-size: 13px; }
+.pend .it .h { display: flex; gap: 8px; align-items: center; font-family: var(--font-mono); font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.pend .it .h button { margin-left: auto; }
+.pend .it .txt { white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg { font-size: 12.5px; padding: 6px 10px; border-radius: 6px; }
+.msg.err { color: var(--del); background: var(--del-bg); } .msg.ok { color: var(--add); background: var(--add-bg); }
+.replybox { display: grid; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--line); }
+.replybox textarea { width: 100%; min-height: 54px; resize: vertical; font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--fg); box-sizing: border-box; }
+#capNote { position: absolute; left: 12px; top: 10px; z-index: 2; font-size: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; color: var(--muted); max-width: calc(100% - 24px); }
+.vsc-only { display: none !important; }
+.vsc .vsc-only { display: revert !important; }
+.vsc .vsc-only[hidden] { display: none !important; }
+
+@media (max-width: 760px) {
+  .top { padding: 8px 16px; }
+  .search { max-width: none; flex-basis: 100%; order: 5; }
+  .index, .index.float { position: absolute; left: 0; top: 0; bottom: 0; width: min(320px, 88vw); z-index: 4; }
+  .drawer { left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; height: 62%; }
+  .legend { display: none; }
+  #pinIndex { display: none; }
+}
+</style>
+
+<div class="top">
+  <button class="btn" id="toggleIndex" aria-pressed="false" aria-controls="index" title="File index (F)">☰ Files</button>
+  <div class="title"><a id="prTitle" target="_blank" rel="noopener"></a><small id="prSub"></small></div>
+  <span class="pill" id="prStats"></span>
+  <span class="pill" id="prReview" title="Files you marked as reviewed. Kept in this browser, per PR."></span>
+  <div class="search">
+    <input id="q" type="search" placeholder="Search files and symbols  ( / )" autocomplete="off" aria-label="Search files and symbols" aria-controls="results">
+    <div class="results" id="results" role="listbox" hidden></div>
+  </div>
+  <label class="tog" title="Unchanged code that calls a change"><input type="checkbox" id="showCtx"> Callers</label>
+  <label class="tog"><input type="checkbox" id="showTests"> Tests</label>
+  <label class="tog" title="One-line constants and import-only changes"><input type="checkbox" id="showMinor"> Minor</label>
+  <label class="tog" title="Hide files you marked as reviewed"><input type="checkbox" id="hideReviewed"> Hide reviewed</label>
+  <button class="btn" id="fit" title="Fit graph to screen">Fit</button>
+  <button class="btn" id="groupBtn" aria-pressed="false" title="Show each file as one node (large PRs start this way)">Group by file</button>
+  <button class="btn" id="overview">Overview</button>
+  <button class="btn vsc-only" id="reviewBtn" title="Comments waiting to be sent as one GitHub review">Review (0)</button>
+  <button class="btn vsc-only" id="claudeBtn" title="Review threads with Claude Code sessions (agent-bus)">Claude</button>
+  <button class="btn vsc-only" id="rescanBtn" hidden title="Snapshot your working tree again and rebuild the map">Re-scan changes</button>
+</div>
+
+<div class="main">
+  <aside class="index float" id="index" hidden aria-label="File index">
+    <header><h2>Changed files</h2><button class="btn" id="pinIndex" aria-pressed="false" title="Keep the index open beside the graph">Pin</button><button class="btn" id="closeIndex" aria-label="Close file index">✕</button></header>
+    <input class="filter" id="fileFilter" type="search" placeholder="Filter files" aria-label="Filter files">
+    <div class="sortbar" role="group" aria-label="Sort files">
+      <button class="btn" data-sort="path" aria-pressed="true">Path</button>
+      <button class="btn" data-sort="size" aria-pressed="false">Most changed</button>
+      <button class="btn" data-sort="threads" aria-pressed="false">Threads</button>
+    </div>
+    <div class="tree" id="tree"></div>
+  </aside>
+  <div id="cy" aria-label="Graph of changed code"></div>
+  <div id="capNote" hidden></div>
+  <div id="tokMenu" hidden role="menu"></div>
+  <div class="legend">
+    <span><i class="sw added"></i>added</span><span><i class="sw modified"></i>modified</span><span><i class="sw deleted"></i>deleted</span><span><i class="sw unchanged"></i>unchanged caller</span><span><i class="sw reviewed"></i>✓ reviewed</span><span>──▶ calls / uses</span><span>hover a node: <b style="color:var(--accent)">out</b> / <b style="color:var(--mod)">in</b></span>
+  </div>
+  <section class="drawer" id="drawer" aria-live="polite" hidden>
+    <div class="dh"><div class="meta" id="dmeta"></div><button class="btn" id="closeDrawer" aria-label="Close details">✕</button></div>
+    <div class="body" id="dbody"></div>
+  </section>
+</div>
+
+<script type="application/json" id="pr-data">__DATA__</script>
+<script type="application/json" id="host-state">__HOST_STATE__</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.30.2/cytoscape.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/elkjs/0.9.3/elk.bundled.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/cytoscape-elk@2.2.0/dist/cytoscape-elk.js"></script>
+<script>
+const D = JSON.parse(document.getElementById('pr-data').textContent);
+const byId = Object.fromEntries(D.nodes.map(n => [n.id, n]));
+const kids = {}; D.nodes.forEach(n => { if (n.parent) (kids[n.parent] ||= []).push(n.id); });
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const $ = id => document.getElementById(id);
+// ---- host bridge: inside the VS Code extension the host serves diffs, keeps state and collects review comments.
+const HOST = typeof acquireVsCodeApi === 'function' ? acquireVsCodeApi() : null;
+const IS_VSCODE = !!HOST;
+let HOST_STATE = {}; try { HOST_STATE = JSON.parse(document.getElementById('host-state')?.textContent || '{}') || {}; } catch {}
+const store = IS_VSCODE
+  ? { get(k) { return HOST_STATE[k] ?? null; }, set(k, v) { HOST_STATE[k] = v; HOST.postMessage({ type: 'store', key: k, value: v }); } }
+  : { get(k){ try { return localStorage.getItem(k); } catch { return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch {} } };
+let hostSeq = 0; const hostWait = {};
+function hostCall(type, payload = {}) {
+  return new Promise((resolve, reject) => { const reqId = ++hostSeq; hostWait[reqId] = { resolve, reject }; HOST.postMessage({ type, reqId, ...payload }); });
+}
+let pendingReview = [], reviewOpen = false;
+const LOCAL_MODE = D.pr.state === 'LOCAL';
+let claudeState = { channel: '', threads: [], feed: [], prompt: '' }, claudeOpen = false, claudeSeen = 0;
+try { if (HOST_STATE.__claude) claudeState = JSON.parse(HOST_STATE.__claude); } catch {}
+// ---- metrics: timings sent to the host (VS Code) or the console (browser), to find what makes the tool slow.
+let currentAction = 'startup';
+function metric(name, ms, extra = {}) {
+  const m = { name, ms: Math.round(ms), action: currentAction, ...extra };
+  if (IS_VSCODE) HOST.postMessage({ type: 'metric', ...m }); else console.debug('prg:metric', m);
+}
+try { new PerformanceObserver(l => l.getEntries().forEach(e => { if (e.duration >= 100) metric('long_task', e.duration, { at: Math.round(e.startTime) }); })).observe({ type: 'longtask', buffered: true }); } catch {}
+window.addEventListener('error', e => metric('js_error', 0, { message: String(e.message).slice(0, 300) }));
+window.addEventListener('unhandledrejection', e => metric('js_error', 0, { message: String(e.reason?.message || e.reason).slice(0, 300) }));
+window.addEventListener('message', ev => {
+  const m = ev.data || {};
+  if (m.type === 'ping') { HOST.postMessage({ type: 'pong', id: m.id }); return; }
+  if (m.reqId && hostWait[m.reqId]) { const w = hostWait[m.reqId]; delete hostWait[m.reqId]; if (m.error) w.reject(new Error(m.error)); else w.resolve(m.result); return; }
+  if (m.type === 'pending') { pendingReview = m.items || []; renderReviewBtn(); if (reviewOpen) showReview(); }
+  if (m.type === 'claude') { const { type, ...st } = m; claudeState = st; onClaudeUpdate(); }
+});
+if (IS_VSCODE) {
+  document.documentElement.classList.add('vsc');
+  const syncTheme = () => { const c = document.body.classList; document.documentElement.dataset.theme = c.contains('vscode-light') || c.contains('vscode-high-contrast-light') ? 'light' : 'dark'; };
+  syncTheme(); new MutationObserver(syncTheme).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+}
+const threadsOf = n => n.comments.length;
+const openThreads = n => n.comments.filter(t => !t.resolved).length;
+const isTest = n => n.kind === 'test';
+const symCount = D.nodes.filter(n => n.parent && !n.context).length;
+const allThreads = D.nodes.reduce((s,n) => s + threadsOf(n), 0);
+const allOpen = D.nodes.reduce((s,n) => s + openThreads(n), 0);
+// ---- review state: per PR, kept in this browser. Each file records the head commit it was reviewed at;
+// a file reviewed at an older commit shows as "reviewed at an older commit" until marked again.
+const REVIEW_KEY = `prg.reviewed.${D.pr.repo}#${D.pr.number}`;
+let reviewed = {}; try { reviewed = JSON.parse(store.get(REVIEW_KEY) || '{}') || {}; } catch {}
+const fileOf = id => byId[id]?.parent || id;
+const reviewable = f => !!f && !f.parent && !f.context;
+const isReviewed = fid => reviewed[fid] === D.pr.sha;
+const isStale = fid => !!reviewed[fid] && reviewed[fid] !== D.pr.sha;
+function setReviewed(fid, on) {
+  if (on) reviewed[fid] = D.pr.sha; else delete reviewed[fid];
+  store.set(REVIEW_KEY, JSON.stringify(reviewed));
+  refreshReview();
+}
+const ghBlob = (path, line) => `https://github.com/${D.pr.repo}/blob/${D.pr.sha}/${path}${line ? '#L' + line : ''}`;
+
+// ---- header
+$('prTitle').textContent = D.pr.number ? `#${D.pr.number} ${D.pr.title}` : D.pr.title;
+$('prTitle').href = D.pr.url;
+$('prSub').textContent = [D.pr.author, `${D.pr.head} → ${D.pr.base}`, D.pr.sha, D.pr.state.toLowerCase()].filter(Boolean).join(' · ');
+$('prStats').textContent = `+${D.pr.additions} −${D.pr.deletions} · ${symCount} symbols · ${allThreads - allOpen}/${allThreads} threads resolved`;
+
+// ---- graph
+const css = () => { const s = getComputedStyle(document.documentElement); return k => s.getPropertyValue('--' + k).trim(); };
+// Edge width in graph units, kept at about 2 screen px when zoomed out so lines and arrowheads stay legible.
+let ew = 2;
+function graphStyle() {
+  const v = css();
+  const st = (s, fg, bg) => ({ selector: `node.${s}`, style: { 'background-color': v(bg), 'border-color': v(fg) } });
+  return [
+    { selector: 'node', style: { 'shape': 'round-rectangle', 'label': 'data(display)', 'font-family': 'IBM Plex Mono, ui-monospace, monospace', 'font-size': 14, 'color': v('fg'),
+      'text-valign': 'center', 'text-halign': 'center', 'text-wrap': 'wrap', 'line-height': 1.35, 'width': 'data(w)', 'height': 'data(h)', 'border-width': 2,
+      'background-color': v('surface'), 'border-color': v('line') } },
+    st('added', 'add', 'add-bg'), st('modified', 'mod', 'mod-bg'), st('deleted', 'del', 'del-bg'),
+    { selector: 'node.unchanged', style: { 'background-color': v('ctx-bg'), 'border-color': v('ctx'), 'border-style': 'dashed', 'color': v('muted') } },
+    { selector: 'node.k-const', style: { 'shape': 'cut-rectangle' } },
+    { selector: 'node.k-module', style: { 'shape': 'hexagon' } },
+    { selector: 'node.k-file, node.k-test', style: { 'shape': 'rectangle' } },
+    { selector: 'node.k-test', style: { 'border-color': v('accent') } },
+    { selector: 'node.open', style: { 'border-color': v('accent'), 'border-width': 3.5 } },
+    { selector: ':parent', style: { 'shape': 'round-rectangle', 'background-color': v('group'), 'background-opacity': 0.75, 'border-width': 1, 'border-color': v('line'), 'border-style': 'solid',
+      'label': 'data(display)', 'text-valign': 'top', 'text-halign': 'center', 'text-margin-y': -6, 'font-size': 15, 'font-weight': 500, 'color': v('fg'), 'padding': 12 } },
+    { selector: ':parent.unchanged', style: { 'border-style': 'dashed', 'background-opacity': 0.35 } },
+    { selector: 'node.collapsed', style: { 'label': 'data(cdisplay)', 'width': 'data(cw)', 'height': 50, 'font-size': 14, 'shape': 'round-rectangle', 'border-width': 2.5 } },
+    { selector: 'edge.agg', style: { 'width': `mapData(count, 1, 12, ${ew}, ${ew * 3})`, 'label': 'data(lbl)', 'font-size': 11, 'color': v('muted'),
+      'text-background-color': v('canvas'), 'text-background-opacity': 1, 'text-background-padding': 2 } },
+    { selector: 'node.reviewed', style: { 'opacity': 0.45 } },
+    { selector: ':parent.reviewed', style: { 'opacity': 1, 'border-color': v('add'), 'border-width': 2, 'background-opacity': 0.3, 'color': v('add') } },
+    // Edges follow ELK's orthogonal routes: each edge has its own port on both nodes and its own track between columns,
+    // so no two edges share a running segment. Corners are rounded.
+    { selector: 'edge', style: { 'width': ew, 'line-color': v('edge'), 'target-arrow-color': v('edge'), 'target-arrow-shape': 'triangle', 'arrow-scale': 1.3,
+      'curve-style': 'straight', 'opacity': 0.9 } },
+    { selector: 'edge.routed', style: { 'curve-style': 'segments', 'edge-distances': 'node-position', 'segment-radius': 10, 'radius-type': 'arc-radius' } },
+    { selector: 'edge.ctx', style: { 'line-style': 'dashed' } },
+    { selector: '.faded', style: { 'opacity': 0.12 } },
+    { selector: 'edge.dim', style: { 'opacity': 0.18 } },
+    { selector: 'node:selected', style: { 'border-color': v('accent'), 'border-width': 4, 'overlay-opacity': 0 } },
+    { selector: 'edge.hl', style: { 'line-color': v('accent'), 'target-arrow-color': v('accent'), 'source-arrow-color': v('accent'), 'width': ew * 1.6, 'opacity': 1, 'z-index': 9 } },
+    { selector: 'edge.hl-in', style: { 'line-color': v('mod'), 'target-arrow-color': v('mod'), 'source-arrow-color': v('mod') } },
+    { selector: 'node.hover', style: { 'border-color': v('accent'), 'border-width': 3.5 } },
+    { selector: '.hidden', style: { 'display': 'none' } },
+  ];
+}
+// Incoming references, split by kind, for labels and the drawer.
+const inc = {}; D.edges.forEach(e => (inc[e.target] ||= []).push(e.source));
+const callersOf = id => (inc[id] || []).filter(s => !isTest(byId[s]));
+const testsOf = id => (inc[id] || []).filter(s => isTest(byId[s]));
+const crossFileIn = n => (inc[n.id] || []).some(s => byId[s].path !== n.path && !isTest(byId[s]));
+const isMinor = n => n.kind === 'module' || (n.kind === 'const' && n.add + n.rem <= 2 && !threadsOf(n) && !crossFileIn(n));
+const shortPath = p => p.split('/').slice(-2).join('/');
+// ---- graph model: everything lives in D; Cytoscape only holds what is on screen (syncGraph).
+const fileIds = D.nodes.filter(n => kids[n.id]).map(n => n.id);
+const nodeDataCache = new Map();
+function baseNodeData(n) {
+  let d = nodeDataCache.get(n.id);
+  if (d) return d;
+  const t = threadsOf(n);
+  d = { w: 0, h: 34 };
+  if (kids[n.id]) {
+    d.display = n.path; d.w = 60;
+    const syms = kids[n.id].map(k => byId[k]).filter(k => !k.context), th = syms.reduce((s, k) => s + threadsOf(k), t);
+    const cmeta = n.context ? 'unchanged · calls changes' : [`${syms.length} symbol${syms.length === 1 ? '' : 's'}`, n.add || n.rem ? `+${n.add} −${n.rem}` : '', th ? `${th} thread${th > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
+    d.cdisplay = `${shortPath(n.path)}\n${cmeta}`;
+    d.cw = Math.max(120, Math.max(shortPath(n.path).length * 8.5, cmeta.length * 8.2) + 30);
+  } else {
+    const name = n.parent ? (n.label === 'module scope' ? 'imports / module' : n.label) : shortPath(n.path);
+    const c = callersOf(n.id).length, ts = testsOf(n.id).length;
+    const meta = n.context ? '' : [n.add || n.rem ? `+${n.add} −${n.rem}` : '', c ? `${c} caller${c > 1 ? 's' : ''}` : '', ts ? `${ts} test${ts > 1 ? 's' : ''}` : '', t ? `${t} thread${t > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
+    d.display = meta ? `${name}\n${meta}` : name;
+    d.w = Math.max(90, Math.max(name.length * 8.5, meta.length * 8.2) + 30);
+    d.h = meta ? 50 : 36;
+  }
+  d.classes = [n.status, 'k-' + n.kind, openThreads(n) ? 'open' : '', n.context ? 'ctx' : '', isTest(n) ? 'test' : ''].join(' ');
+  nodeDataCache.set(n.id, d);
+  return d;
+}
+// role: 'leaf' (no file box), 'parent' (expanded file box), 'child' (symbol inside an expanded file), 'collapsed' (file as one node)
+function elementFor(id, role) {
+  const n = byId[id], d = baseNodeData(n), rv = !n.context && isReviewed(fileOf(id)), tick = rv ? '✓ ' : '';
+  const data = { id, role, w: d.w, h: d.h, base: d.display, display: (n.parent ? '' : tick) + d.display, cbase: d.cdisplay, cdisplay: d.cdisplay ? tick + d.cdisplay : undefined, cw: d.cw };
+  if (role === 'child') data.parent = n.parent;
+  return { group: 'nodes', data, classes: d.classes + (role === 'collapsed' ? ' collapsed' : '') + (rv ? ' reviewed' : '') };
+}
+
+if (window.cytoscapeElk) cytoscape.use(window.cytoscapeElk);
+const cy = cytoscape({ container: $('cy'), elements: [], style: graphStyle(), wheelSensitivity: 0.25, minZoom: 0.1, maxZoom: 2.5, boxSelectionEnabled: false });
+
+// Fit into the part of the canvas the drawer does not cover; never zoom out past readable size.
+function fitView() {
+  const eles = cy.elements();
+  if (!eles.length) return;
+  const bb = eles.boundingBox({ includeLabels: true });
+  const wide = matchMedia('(min-width: 761px)').matches;
+  const dr = !$('drawer').hidden && wide ? $('drawer').offsetWidth + 28 : 0;
+  const ix = !$('index').hidden && $('index').classList.contains('float') && wide ? $('index').offsetWidth : 0;
+  const pad = 36, availW = cy.width() - dr - ix - pad * 2, availH = cy.height() - pad * 2;
+  const z = Math.max(0.55, Math.min(availW / bb.w, availH / bb.h, 1.15));
+  cy.zoom(z);
+  const x = bb.w * z <= availW ? ix + pad + (availW - bb.w * z) / 2 : ix + pad;
+  const y = bb.h * z <= availH ? pad + (availH - bb.h * z) / 2 : pad;
+  cy.pan({ x: x - bb.x1 * z, y: y - bb.y1 * z });
+}
+// ---- layout + edge routing, both by ELK (layered, orthogonal). ELK gives each edge its own port and track;
+// we draw its bend points as Cytoscape segment edges.
+// Browser: the bundled ELK on the main thread. VS Code: elk-api + elk-worker in a Web Worker, so large layouts never freeze the UI.
+const ELK_WORKER_SRC = document.getElementById('host-elk-worker')?.dataset.src || '';
+const elkReady = (async () => {
+  if (!window.ELK) return null;
+  if (!ELK_WORKER_SRC) return new window.ELK();
+  try {
+    const code = await (await fetch(ELK_WORKER_SRC)).text();
+    const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+    return new window.ELK({ workerFactory: () => new Worker(url) });
+  } catch (err) { console.warn('ELK worker unavailable; using a simple layout', err); return null; }
+})();
+const layoutCache = new Map();
+let layoutSeq = 0, segSign = 1;
+const ROUTE_BYPASS = 'source-endpoint target-endpoint segment-weights segment-distances';
+function simpleLayout() {
+  return new Promise(res => { const l = cy.elements().layout({ name: 'breadthfirst', directed: true, fit: false }); l.one('layoutstop', () => { fitView(); res(); }); l.run(); });
+}
+const isLeafish = nd => !nd.isParent();
+async function layout() {
+  const seq = ++layoutSeq;
+  currentAction = 'layout';
+  const elk = await elkReady;
+  if (seq !== layoutSeq) return;
+  if (!elk) return simpleLayout();
+  const leaves = cy.nodes().filter(isLeafish);
+  const root = { id: '__root', children: [], edges: [], layoutOptions: {
+    'elk.algorithm': 'layered', 'elk.direction': 'RIGHT', 'elk.hierarchyHandling': 'INCLUDE_CHILDREN', 'elk.edgeRouting': 'ORTHOGONAL',
+    'elk.layered.spacing.nodeNodeBetweenLayers': 70, 'elk.spacing.nodeNode': 26, 'elk.spacing.componentComponent': 50,
+    'elk.layered.spacing.edgeNodeBetweenLayers': 18, 'elk.layered.spacing.edgeEdgeBetweenLayers': 12, 'elk.spacing.edgeEdge': 12, 'elk.spacing.edgeNode': 16,
+    'elk.layered.nodePlacement.strategy': 'BRANDES_KOEPF', 'elk.layered.crossingMinimization.strategy': 'LAYER_SWEEP',
+    'elk.layered.mergeEdges': 'false', 'elk.separateConnectedComponents': 'true', 'elk.padding': '[top=20,left=20,bottom=20,right=20]' } };
+  const nodeMap = {}, groups = {};
+  leaves.forEach(nd => {
+    const collapsedFile = nd.hasClass('collapsed');
+    const g = { id: nd.id(), width: collapsedFile ? nd.data('cw') : nd.data('w'), height: collapsedFile ? 50 : nd.data('h'), ports: [], layoutOptions: { 'elk.portConstraints': 'FIXED_SIDE' } };
+    nodeMap[nd.id()] = g;
+    const p = nd.parent();
+    if (p.length) (groups[p.id()] ||= { id: p.id(), children: [], layoutOptions: { 'elk.padding': '[top=26,left=18,bottom=16,right=18]' } }).children.push(g);
+    else root.children.push(g);
+  });
+  Object.values(groups).forEach(g => root.children.push(g));
+  // Large graphs: fewer crossing-minimisation passes and no greedy-switch pass (several times faster, layout stays readable).
+  if (leaves.length > 150) Object.assign(root.layoutOptions, { 'elk.layered.thoroughness': '2', 'elk.layered.crossingMinimization.greedySwitch.type': 'OFF' });
+  cy.edges().forEach(e => {
+    const s = nodeMap[e.source().id()], t = nodeMap[e.target().id()];
+    if (!s || !t || s === t) return;
+    const sp = { id: e.id() + '~s', width: 1, height: 1, layoutOptions: { 'elk.port.side': 'EAST' } };
+    const tp = { id: e.id() + '~t', width: 1, height: 1, layoutOptions: { 'elk.port.side': 'WEST' } };
+    s.ports.push(sp); t.ports.push(tp);
+    root.edges.push({ id: e.id(), sources: [sp.id], targets: [tp.id] });
+  });
+  // Same visible set as an earlier layout (filters toggled back): reuse it.
+  const sig = leaves.map(n => n.id()).sort().join('|') + '#' + root.edges.length;
+  try {
+    const t0 = performance.now();
+    let res = layoutCache.get(sig);
+    const cached = !!res;
+    if (!res) { res = await elk.layout(root); layoutCache.set(sig, res); }
+    const t1 = performance.now();
+    if (seq === layoutSeq) applyElk(res);
+    window.__lastLayoutLeaves = leaves.length;
+    metric('layout', performance.now() - t0, { elkMs: Math.round(t1 - t0), drawMs: Math.round(performance.now() - t1), nodes: leaves.length, edges: root.edges.length, cached, worker: !!ELK_WORKER_SRC, stale: seq !== layoutSeq });
+  } catch (err) {
+    console.error('ELK layout failed', err);
+    if (seq === layoutSeq) return simpleLayout();
+  }
+}
+function applyElk(res) {
+  const abs = { __root: { x: 0, y: 0 } };
+  const edges = [];
+  const walk = (n, ox, oy) => {
+    (n.edges || []).forEach(e => edges.push([e, ox, oy]));
+    (n.children || []).forEach(c => { const x = ox + c.x, y = oy + c.y; abs[c.id] = { x, y, w: c.width, h: c.height }; walk(c, x, y); });
+  };
+  walk(res, 0, 0);
+  cy.batch(() => {
+    for (const [id, a] of Object.entries(abs)) {
+      const nd = cy.getElementById(id);
+      if (nd.length && isLeafish(nd)) nd.position({ x: a.x + a.w / 2, y: a.y + a.h / 2 });
+    }
+  });
+  routes = {};
+  for (const [e, ox, oy] of edges) {
+    const off = e.container && abs[e.container] ? abs[e.container] : { x: ox, y: oy };
+    const sec = (e.sections || [])[0]; if (!sec) continue;
+    routes[e.id] = [sec.startPoint, ...(sec.bendPoints || []), sec.endPoint].map(p => ({ x: p.x + off.x, y: p.y + off.y }));
+  }
+  drawRoutes();
+  fitView();
+  if (!window.__prgFirstView) {
+    window.__prgFirstView = Math.round(performance.now());
+    console.info('prg:first-view ' + window.__prgFirstView + 'ms');
+    metric('first_view', window.__prgFirstView, { nodes: cy.nodes().length, edges: cy.edges().length, model: D.nodes.length, grouped: collapsed.size > 0 });
+  }
+  requestAnimationFrame(checkSegSign);
+}
+let routes = {};
+function drawRoutes() {
+  cy.batch(() => cy.edges().forEach(e => {
+    const pts = routes[e.id()];
+    if (!pts) { e.removeClass('routed').removeStyle(ROUTE_BYPASS); return; }
+    const S = e.source().position(), T = e.target().position();
+    const a = pts[0], b = pts[pts.length - 1], mids = pts.slice(1, -1);
+    const style = { 'source-endpoint': `${(a.x - S.x).toFixed(1)}px ${(a.y - S.y).toFixed(1)}px`, 'target-endpoint': `${(b.x - T.x).toFixed(1)}px ${(b.y - T.y).toFixed(1)}px` };
+    if (mids.length) {
+      const dx = T.x - S.x, dy = T.y - S.y, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+      style['segment-weights'] = mids.map(p => (((p.x - S.x) * ux + (p.y - S.y) * uy) / L).toFixed(4)).join(' ');
+      style['segment-distances'] = mids.map(p => (segSign * ((p.x - S.x) * -uy + (p.y - S.y) * ux)).toFixed(1)).join(' ');
+      e.addClass('routed');
+    } else e.removeClass('routed');
+    e.style(style);
+  }));
+}
+// Check once which side the renderer puts positive segment distances on; flip if needed.
+let segChecked = false;
+function checkSegSign() {
+  if (segChecked) return;
+  const e = cy.edges('.routed').filter(x => { const p = routes[x.id()]; return p && p.length > 2; }).first();
+  if (!e.length) return;
+  const sp = e.segmentPoints(), want = routes[e.id()][1];
+  if (!sp || !sp.length) return requestAnimationFrame(checkSegSign);
+  segChecked = true;
+  if (Math.hypot(sp[0].x - want.x, sp[0].y - want.y) > 2) { segSign = -segSign; drawRoutes(); }
+}
+// Dragging a node invalidates its routes: fall back to straight edges for that node until the next layout.
+cy.on('drag', 'node', e => {
+  const nd = e.target, eds = nd.isParent() ? nd.descendants().connectedEdges() : nd.connectedEdges();
+  eds.forEach(x => { delete routes[x.id()]; x.removeClass('routed').removeStyle(ROUTE_BYPASS); });
+});
+const reTheme = () => cy.style(graphStyle());
+let ewFrame = 0;
+cy.on('zoom', () => {
+  if (ewFrame) return;
+  ewFrame = requestAnimationFrame(() => {
+    ewFrame = 0;
+    const next = Math.min(4, Math.max(2, 2 / cy.zoom()));
+    if (Math.abs(next - ew) > 0.15) { ew = next; reTheme(); }
+  });
+});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', reTheme);
+new MutationObserver(reTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+// ---- grouping: a large PR starts with one node per file; edges between files are merged (×N).
+const COLLAPSE_AT = 150, CAP_FILES = 400;
+let collapsed = new Set(), forceShow = new Set(), collapseDecided = false;
+const filterState = () => ({ showCtx: $('showCtx').checked, showTests: $('showTests').checked, showMinor: $('showMinor').checked, hideReviewed: $('hideReviewed').checked });
+const passesFilters = (n, f) => !((!f.showCtx && n.context && !isTest(n)) || (!f.showTests && isTest(n)) || (!f.showMinor && isMinor(n)) || (f.hideReviewed && !n.context && isReviewed(fileOf(n.id))));
+// What should be on screen for these filters, the grouping and the file cap.
+function desiredGraph(f) {
+  const leafOk = new Set();
+  for (const n of D.nodes) if (!kids[n.id] && passesFilters(n, f)) leafOk.add(n.id);
+  const fileVisible = new Map(fileIds.map(fid => [fid, kids[fid].some(k => leafOk.has(k))]));
+  // Cap: when grouping, keep the CAP_FILES largest top-level units (anything opened by search stays).
+  const capped = new Set();
+  if (collapsed.size) {
+    const units = fileIds.filter(fid => collapsed.has(fid) && fileVisible.get(fid));
+    for (const id of leafOk) if (!byId[id].parent) units.push(id);
+    if (units.length > CAP_FILES) {
+      const size = id => byId[id].add + byId[id].rem - (byId[id].context ? 1e9 : 0);
+      units.sort((a, b) => size(b) - size(a));
+      let kept = 0;
+      for (const id of units) { if (forceShow.has(id)) continue; if (kept < CAP_FILES) kept++; else capped.add(id); }
+    }
+  }
+  const nodes = new Map();
+  for (const fid of fileIds) {
+    if (!fileVisible.get(fid) || capped.has(fid)) continue;
+    if (collapsed.has(fid)) nodes.set(fid, 'collapsed');
+    else { nodes.set(fid, 'parent'); for (const k of kids[fid]) if (leafOk.has(k)) nodes.set(k, 'child'); }
+  }
+  for (const id of leafOk) if (!byId[id].parent && !capped.has(id)) nodes.set(id, 'leaf');
+  const rep = id => { const p = byId[id].parent; return p && collapsed.has(p) ? p : id; };
+  const edges = [], agg = new Map();
+  D.edges.forEach((e, i) => {
+    if (!leafOk.has(e.source) || !leafOk.has(e.target)) return;
+    const s = rep(e.source), t = rep(e.target);
+    if (s === t || !nodes.has(s) || !nodes.has(t)) return;
+    const ctx = byId[e.source].context || isTest(byId[e.source]);
+    if (s === e.source && t === e.target) { edges.push({ group: 'edges', data: { id: 'e' + i, source: s, target: t }, classes: ctx ? 'ctx' : '' }); return; }
+    const k = s + '\u0000' + t, a = agg.get(k) || { s, t, n: 0, ctx: true };
+    a.n++; if (!ctx) a.ctx = false; agg.set(k, a);
+  });
+  let ai = 0;
+  for (const a of agg.values()) edges.push({ group: 'edges', data: { id: 'agg' + (ai++), source: a.s, target: a.t, count: a.n, lbl: a.n > 1 ? '×' + a.n : '' }, classes: 'agg' + (a.ctx ? ' ctx' : '') });
+  return { nodes, edges, capped };
+}
+function syncGraph(want) {
+  cy.batch(() => {
+    cy.remove(cy.edges('.agg'));
+    cy.nodes().forEach(nd => { if (nd.inside() && want.nodes.get(nd.id()) !== nd.data('role')) cy.remove(nd); });
+    const wantEdges = new Set(want.edges.map(e => e.data.id));
+    cy.edges().forEach(e => { if (!wantEdges.has(e.id())) cy.remove(e); });
+    const missing = role => [...want.nodes].filter(([id, r]) => (role === 'child') === (r === 'child') && cy.getElementById(id).empty()).map(([id, r]) => elementFor(id, r));
+    cy.add(missing('top'));
+    cy.add(missing('child'));
+    cy.add(want.edges.filter(e => cy.getElementById(e.data.id).empty()));
+  });
+}
+function applyFilters(relayout = true) {
+  const f = filterState();
+  if (!collapseDecided) {
+    collapseDecided = true;
+    let leaves = 0;
+    for (const n of D.nodes) if (!kids[n.id] && passesFilters(n, f)) leaves++;
+    if (leaves > COLLAPSE_AT) collapsed = new Set(fileIds);
+  }
+  currentAction = 'filters';
+  const ts = performance.now();
+  const want = desiredGraph(f);
+  const tm = performance.now();
+  syncGraph(want);
+  metric('graph_sync', performance.now() - ts, { modelMs: Math.round(tm - ts), nodes: want.nodes.size, edges: want.edges.length, grouped: collapsed.size > 0 });
+  $('capNote').hidden = !want.capped.size;
+  if (want.capped.size) $('capNote').textContent = `Showing the ${CAP_FILES} most-changed files. ${want.capped.size} more are in search and the file index.`;
+  $('groupBtn').setAttribute('aria-pressed', String(collapsed.size > 0));
+  store.set('prg.filters2', JSON.stringify(f));
+  return relayout ? layout() : Promise.resolve();
+}
+try { const f = JSON.parse(store.get('prg.filters2') || 'null'); if (f) { $('showCtx').checked = !!f.showCtx; $('showTests').checked = !!f.showTests; $('showMinor').checked = !!f.showMinor; $('hideReviewed').checked = !!f.hideReviewed; } } catch {}
+applyFilters();
+['showCtx', 'showTests', 'showMinor', 'hideReviewed'].forEach(id => $(id).addEventListener('change', () => applyFilters()));
+$('fit').addEventListener('click', fitView);
+$('groupBtn').addEventListener('click', () => {
+  collapsed = collapsed.size ? new Set() : new Set(fileIds);
+  forceShow.clear();
+  applyFilters();
+});
+
+// ---- selection + drawer
+function focusNode(id, opts = {}) {
+  currentAction = 'focus';
+  const n = byId[id];
+  if (!n) return;
+  const nd = cy.getElementById(id);
+  if (nd.empty()) {
+    if (opts.retried) return;
+    if (!kids[id] && !passesFilters(n, filterState())) {
+      if (n.context) $('showCtx').checked = true; if (isTest(n)) $('showTests').checked = true; if (isMinor(n)) $('showMinor').checked = true;
+      if (isReviewed(fileOf(id))) $('hideReviewed').checked = false;
+    }
+    if (n.parent) collapsed.delete(n.parent);
+    forceShow.add(n.parent || id);
+    applyFilters().then(() => focusNode(id, { ...opts, retried: true }));
+    return;
+  }
+  cy.elements().unselect().removeClass('faded hl hl-in dim hover');
+  nd.select();
+  const hood = isLeafish(nd) ? nd.closedNeighborhood() : nd.union(nd.descendants()).union(nd.descendants().connectedEdges());
+  cy.elements(':visible').not(hood).not(hood.ancestors()).addClass('faded');
+  nd.connectedEdges().addClass('hl'); nd.incomers('edge').addClass('hl-in');
+  cy.elements().removeClass('hover dim');
+  showDetails(id);
+  if (opts.center !== false) {
+    const z = Math.max(cy.zoom(), nd.isParent() ? 0.75 : 1), p = nd.position();
+    const dr = matchMedia('(min-width: 761px)').matches ? $('drawer').offsetWidth + 28 : 0;
+    const ix = !$('index').hidden && $('index').classList.contains('float') ? $('index').offsetWidth : 0;
+    const cxv = ix + (cy.width() - dr - ix) / 2, cyv = matchMedia('(min-width: 761px)').matches ? cy.height() / 2 : cy.height() * 0.2;
+    cy.animate({ zoom: z, pan: { x: cxv - p.x * z, y: cyv - p.y * z }, duration: 250 });
+  }
+  document.querySelectorAll('.frow, .srow').forEach(r => r.classList.toggle('on', r.dataset.id === id));
+}
+cy.on('tap', 'node', e => {
+  const nd = e.target;
+  if (nd.hasClass('collapsed')) { collapsed.delete(nd.id()); forceShow.add(nd.id()); applyFilters().then(() => focusNode(nd.id())); return; }
+  focusNode(nd.id(), { center: false });
+});
+// Hover: emphasise this node's edges (outgoing = accent, incoming = amber) and dim the rest.
+cy.on('mouseover', 'node', e => {
+  const nd = e.target;
+  if (cy.$('node:selected').length) return;
+  const leaf = isLeafish(nd), own = leaf ? nd.connectedEdges() : nd.descendants().connectedEdges();
+  cy.batch(() => {
+    nd.addClass('hover');
+    cy.edges().not(own).addClass('dim');
+    own.addClass('hl');
+    own.filter(ed => leaf ? ed.target().same(nd) : !ed.source().ancestors().contains(nd)).addClass('hl-in');
+  });
+});
+cy.on('mouseout', 'node', () => { if (!cy.$('node:selected').length) cy.batch(() => cy.elements().removeClass('hover dim hl hl-in')); });
+cy.on('tap', e => { if (e.target === cy) { cy.elements().unselect().removeClass('faded hl hl-in dim hover'); } });
+
+const chip = id => `<button class="chip" data-go="${esc(id)}" title="${esc(byId[id].path)}">${esc(byId[id].parent ? byId[id].label : byId[id].path)}</button>`;
+// Lines carry their file line number and side; in VS Code a click picks the line to comment on.
+function renderDiff(diff, n) {
+  if (!diff) return '';
+  const pickable = IS_VSCODE && n && !n.context;
+  let oldLn = 0, newLn = 0;
+  return `<pre class="diff">${diff.replace(/\n$/, '').split('\n').map(l => {
+    const hh = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(l);
+    if (hh) { oldLn = +hh[1]; newLn = +hh[2]; return `<span class="h">${esc(l)}</span>`; }
+    if (/^(\+\+\+|---|diff |index |new file|deleted file|similarity|rename |old mode|new mode|\\)/.test(l)) return `<span class="f">${esc(l) || ' '}</span>`;
+    let c = '', side = 'RIGHT', line;
+    if (l.startsWith('+')) { c = 'a'; line = newLn++; }
+    else if (l.startsWith('-')) { c = 'd'; side = 'LEFT'; line = oldLn++; }
+    else { line = newLn++; oldLn++; }
+    const ok = pickable && line > 0;
+    const sel = ok && commentTarget && commentTarget.id === n.id && commentTarget.side === side && commentTarget.line === line;
+    return `<span class="${c}${ok ? ' ln' : ''}${sel ? ' sel' : ''}"${ok ? ` data-side="${side}" data-line="${line}" title="${side === 'LEFT' ? 'Old' : 'New'} line ${line}. Click to comment, double-click to open."` : ''}>${esc(l) || ' '}</span>`;
+  }).join('')}</pre>`;
+}
+let commentTarget = null;
+function commentBox(n) {
+  const t = commentTarget && commentTarget.id === n.id ? commentTarget : null;
+  return `<div class="sec vsc-only"><h3>${LOCAL_MODE ? 'Ask Claude about this code' : 'Add a review comment'}</h3><div class="cbox">
+    <div class="tgt" id="cTarget">${t ? `${esc(n.path)}:${t.line} (${t.side === 'LEFT' ? 'old' : 'new'} side)` : 'Click a line in the diff to choose where the comment goes.'}</div>
+    <textarea id="cBody" placeholder="Leave a comment (Markdown works)"></textarea>
+    <div class="row">${LOCAL_MODE ? '' : `<button class="btn primary" data-addc="${esc(n.id)}">Add to review</button>`}<button class="btn${LOCAL_MODE ? ' primary' : ''}" data-askclaude="${esc(n.id)}" title="Send to the Claude session on this review's channel${t ? '' : ' (about the whole symbol)'}">Ask Claude</button><span id="cMsg"></span></div></div></div>`;
+}
+function renderReviewBtn() { $('reviewBtn').textContent = `Review (${pendingReview.length})`; }
+function msg(elId, text, ok) { const el = $(elId); if (el) { el.className = 'msg ' + (ok ? 'ok' : 'err'); el.textContent = text; } }
+function renderThreads(n) {
+  return n.comments.map((t, ti) => {
+    const first = t.items[0] || {}, rest = t.items.slice(1);
+    const cm = c => `<div class="cmt"><div class="who">${esc(c.author)} <span>${new Date(c.at).toLocaleString()}</span></div><div class="txt">${esc(c.body)}</div></div>`;
+    const reply = IS_VSCODE && t.thread_id ? `<div class="replybox vsc-only"><textarea data-replybody="${ti}" placeholder="Reply"></textarea><div class="row" style="display:flex;gap:8px;align-items:center"><button class="btn" data-reply="${ti}">Add reply to review</button><span id="rMsg${ti}"></span></div></div>` : '';
+    return `<div class="thread"><div class="th"><span class="state ${t.resolved ? 'resolved' : 'open'}">${t.resolved ? 'resolved' : 'open'}</span>${t.outdated ? '<span>outdated</span>' : ''}<span>line ${t.line ?? '–'}</span>${first.url ? `<a href="${esc(first.url)}" target="_blank" rel="noopener">Open on GitHub</a>` : ''}</div>
+      ${cm(first)}${rest.length > 2 ? `<div class="cmt more" data-expand="${ti}">Show ${rest.length - 1} more replies</div><div hidden data-rest="${ti}">${rest.slice(0, -1).map(cm).join('')}</div>${cm(rest.at(-1))}` : rest.map(cm).join('')}${reply}</div>`;
+  }).join('');
+}
+let curDetail = null;
+function showDetails(id) {
+  const tShow = performance.now();
+  currentAction = 'details';
+  curDetail = id; reviewOpen = false; curCode = null; claudeOpen = false; $('drawer').classList.remove('wide');
+  const n = byId[id];
+  $('drawer').hidden = false;
+  const lines = n.start ? `L${n.start}–${n.end}` : '';
+  $('dmeta').innerHTML = `<span class="st ${n.status}">${n.status}${n.context ? ' · context' : ''}</span>
+    <div class="name">${esc(n.parent ? n.label : n.path)}</div>
+    <div class="loc"><a href="${esc(ghBlob(n.path, n.start))}" target="_blank" rel="noopener">${esc(n.path)}${lines ? ' · ' + lines : ''}</a>${n.add || n.rem ? ` · <span style="color:var(--add)">+${n.add}</span> <span style="color:var(--del)">−${n.rem}</span>` : ''}</div>`;
+  const fid = fileOf(id), rvOn = isReviewed(fid);
+  if (reviewable(byId[fid])) $('dmeta').insertAdjacentHTML('beforeend',
+    `<div><button class="btn${rvOn ? ' rv-on' : ''}" data-review="${esc(fid)}" aria-pressed="${rvOn}" title="Toggle with V">${rvOn ? '✓ Reviewed' : 'Mark file as reviewed'}</button>` +
+    `${isStale(fid) ? ' <span class="stale-note">reviewed at an older commit</span>' : ''}${n.parent ? ` <span class="num">${esc(shortPath(byId[fid].path))}</span>` : ''}</div>`);
+  const tools = [];
+  if (IS_VSCODE) {
+    tools.push(`<button class="btn" data-viewfile="${esc(n.path)}" data-line="${n.start || 1}">View file</button>`);
+    if (n.parent && n.kind !== 'module' && n.status !== 'deleted') tools.push(`<button class="btn" data-nodeusages="${esc(id)}">Find usages</button>`);
+    tools.push(`<button class="btn" data-open="${esc(n.path)}" data-line="${n.start || 1}">Open in editor</button>`);
+  }
+  if (kids[id]) tools.push(`<button class="btn" data-collapse="${esc(id)}">${collapsed.has(id) ? 'Expand file' : 'Group into one node'}</button>`);
+  if (tools.length) $('dmeta').insertAdjacentHTML('beforeend', `<div style="display:flex;gap:6px;flex-wrap:wrap">${tools.join('')}</div>`);
+  let h = '';
+  const nd = cy.getElementById(id);
+  if (kids[id]) {
+    const syms = kids[id].map(k => byId[k]).filter(k => !k.context);
+    h += `<div class="sec"><h3>Changed in this file (${syms.length})</h3><div class="toplist">${syms.sort((a,b) => (b.add+b.rem)-(a.add+a.rem)).map(s =>
+      `<button data-go="${esc(s.id)}"><i class="dot ${s.status}"></i><span class="n">${esc(s.label)}${threadsOf(s) ? ` (${threadsOf(s)})` : ''}</span><span class="num"><span class="a">+${s.add}</span> <span class="d">−${s.rem}</span></span></button>`).join('') || '<p class="empty">Only unchanged callers in this file.</p>'}</div></div>`;
+  } else {
+    const callers = callersOf(id), tests = testsOf(id), callees = nd.outgoers('node').map(x => x.id());
+    const grp = (t, ids, first) => ids.length ? `<h3${first ? '' : ' style="margin-top:10px"'}>${t} (${ids.length})</h3><div class="links">${ids.map(chip).join('')}</div>` : '';
+    if (callers.length || callees.length || tests.length) h += `<div class="sec">${grp('Called by', callers, true)}${grp('Uses', callees, !callers.length)}${grp('Tested by', tests, !callers.length && !callees.length)}</div>`;
+  }
+  if (IS_VSCODE) h += '<div id="codeResults"></div>';
+  const cts = IS_VSCODE ? threadsFor(n) : [];
+  if (cts.length) h += `<div class="sec"><h3>Claude conversation (${cts.length})</h3><div style="display:grid;gap:8px">${renderClaudeThreads(cts)}</div></div>`;
+  if (n.comments.length) h += `<div class="sec"><h3>Review threads (${n.comments.length})</h3><div style="display:grid;gap:8px">${renderThreads(n)}</div></div>`;
+  const lazy = IS_VSCODE && n.diff === undefined && !n.context;
+  if (n.diff) h += `<div class="sec"><h3>Diff</h3><div id="diffSlot">${renderDiff(n.diff, n)}</div></div>`;
+  else if (lazy) h += `<div class="sec"><h3>Diff</h3><div id="diffSlot"><p class="empty">Loading diff…</p></div></div>`;
+  else if (n.context && !kids[id]) h += '<p class="empty">This code did not change. It is shown because it calls or references changed code.</p>';
+  if (IS_VSCODE && !n.context && (n.diff || lazy)) h += commentBox(n);
+  $('dbody').innerHTML = h;
+  $('dbody').scrollTop = 0;
+  metric('details', performance.now() - tShow, { kind: n.kind, threads: n.comments.length });
+  const tDiff = performance.now();
+  if (lazy) hostCall('getDiff', { id }).then(d => {
+    metric('get_diff', performance.now() - tDiff, { bytes: (d || '').length });
+    n.diff = d || '';
+    if (curDetail === id && $('diffSlot')) $('diffSlot').innerHTML = n.diff ? renderDiff(n.diff, n) : '<p class="empty">No line changes in this item.</p>';
+  }).catch(err => { if (curDetail === id && $('diffSlot')) $('diffSlot').innerHTML = `<p class="msg err">${esc(err.message)}</p>`; });
+}
+function showOverview() {
+  curDetail = null; reviewOpen = false;
+  claudeOpen = false;
+  curCode = null; $('drawer').classList.remove('wide');
+  $('drawer').hidden = false;
+  cy.elements().unselect().removeClass('faded hl');
+  const changed = D.nodes.filter(n => n.parent && !n.context);
+  const files = D.nodes.filter(n => !n.parent && !n.context);
+  const cnt = s => changed.filter(n => n.status === s).length;
+  $('dmeta').innerHTML = `<span class="st modified">overview</span><div class="name">${esc(D.pr.title)}</div><div class="loc"><a href="${esc(D.pr.url)}" target="_blank" rel="noopener">${esc(D.pr.repo)}#${D.pr.number}</a></div>`;
+  const top = changed.slice().sort((a,b) => (b.add+b.rem)-(a.add+a.rem)).slice(0, 8);
+  const withOpen = D.nodes.filter(n => openThreads(n));
+  $('dbody').innerHTML = `<div class="kv"><div><b>${files.length}</b><small>files changed</small></div><div><b>${cnt('added')}</b><small>symbols added</small></div><div><b>${cnt('modified')}</b><small>symbols modified</small></div><div><b>${cnt('deleted')}</b><small>symbols deleted</small></div><div><b>${allOpen}</b><small>open threads</small></div><div><b>${D.nodes.filter(n => n.context && n.parent).length}</b><small>unchanged callers</small></div></div>
+    ${withOpen.length ? `<div class="sec"><h3>Open threads</h3><div class="toplist">${withOpen.map(s => `<button data-go="${esc(s.id)}"><i class="dot ${s.status}"></i><span class="n">${esc(s.parent ? s.label : s.path)}</span><span class="num"><span class="t">${openThreads(s)} open</span></span></button>`).join('')}</div></div>` : ''}
+    <div class="sec"><h3>Biggest changes</h3><div class="toplist">${top.map(s => `<button data-go="${esc(s.id)}"><i class="dot ${s.status}"></i><span class="n">${esc(s.label)}</span><span class="num"><span class="a">+${s.add}</span> <span class="d">−${s.rem}</span></span></button>`).join('')}</div></div>
+    <p class="empty">Click a node, search with <b>/</b>, or open the file index with <b>F</b>. Dashed nodes are unchanged code that calls a change.</p>`;
+}
+// ---- code view (VS Code): whole files at the PR head; click a name for its definition or usages.
+let curCode = null, curLines = [], codeTarget = null, tokQuery = null;
+const navStack = [];
+function navPush() {
+  if (curCode) navStack.push({ kind: 'code', path: curCode.path, line: curCode.line, highlight: curCode.highlight, range: curCode.range });
+  else if (curDetail) navStack.push({ kind: 'node', id: curDetail });
+  if (navStack.length > 50) navStack.shift();
+}
+function navBack() {
+  const e = navStack.pop();
+  if (!e) return;
+  if (e.kind === 'code') showCode(e.path, e.line, { noPush: true, highlight: e.highlight, range: e.range });
+  else focusNode(e.id);
+}
+const KEYWORDS = new Set(('def class return if elif else for while in not and or is None True False import from as with try except finally raise pass break continue lambda yield async await ' +
+  'func package type struct interface map chan go defer select case switch default var const range nil ' +
+  'public private protected static final void new extends implements throws throw int long boolean char double float byte short null true false').split(' '));
+const IDENT = /[A-Za-z_][A-Za-z0-9_]*/g;
+function tokenize(line) {
+  let out = '', last = 0;
+  for (const m of line.matchAll(IDENT)) {
+    out += esc(line.slice(last, m.index)) + (KEYWORDS.has(m[0]) ? esc(m[0]) : `<span class="tk">${m[0]}</span>`);
+    last = m.index + m[0].length;
+  }
+  return out + esc(line.slice(last));
+}
+async function showCode(path, line = 1, opts = {}) {
+  if (!opts.noPush) navPush();
+  const t0 = performance.now();
+  currentAction = 'code';
+  curDetail = null; reviewOpen = false; claudeOpen = false;
+  curCode = { path, line, highlight: opts.highlight, range: opts.range };
+  $('drawer').hidden = false; $('drawer').classList.add('wide');
+  $('dmeta').innerHTML = `<div class="navbar"><button class="btn" data-navback ${navStack.length ? '' : 'disabled'}>← Back</button><span class="st modified">code</span>
+    <button class="btn" data-open="${esc(path)}" data-line="${line}">Open in editor</button></div>
+    <div class="name">${esc(path)}</div><div class="loc">As of ${esc(D.pr.sha)}. Click a name for its definition or usages; ⌘-click jumps to the definition. Click a line number to comment.</div>`;
+  $('dbody').innerHTML = '<p class="empty">Loading file…</p>';
+  let f;
+  try { f = await hostCall('code', { path }); }
+  catch (err) { if (curCode?.path === path) $('dbody').innerHTML = `<p class="msg err">${esc(err.message)}</p>`; return; }
+  if (!curCode || curCode.path !== path) return;
+  const added = new Set(f.added || []);
+  const changed = D.nodes.filter(n => n.path === path && n.parent && !n.context && n.start).map(n => [n.start, n.end]);
+  curLines = f.content.replace(/\n$/, '').split('\n');
+  const outline = f.symbols.length ? `<div class="sec"><h3>In this file (${f.symbols.length})</h3><div class="links">${f.symbols.map(sy =>
+    `<button class="chip" data-codeline="${sy.start}" title="${esc(sy.kind)} · line ${sy.start}">${esc(sy.qual)}</button>`).join('')}</div></div>` : '';
+  const rows = curLines.map((l, i) => {
+    const ln = i + 1, cls = (added.has(ln) ? ' add' : '') + (changed.some(([a, b]) => ln >= a && ln <= b) ? ' chg' : '');
+    return `<div class="cl${cls}" data-ln="${ln}"><span class="gut">${ln}</span><span class="src">${tokenize(l) || ' '}</span></div>`;
+  }).join('');
+  $('dbody').innerHTML = `${outline}<div id="codeResults"></div>${IS_VSCODE ? codeCommentBox(path, added) : ''}<pre class="code" id="codePre">${rows}</pre>`;
+  metric('code_view', performance.now() - t0, { lines: curLines.length });
+  requestAnimationFrame(() => scrollToLine(line, opts.highlight, opts.range));
+}
+function scrollToLine(line, name, range) {
+  const pre = $('codePre');
+  if (!pre) return;
+  const row = pre.querySelector(`.cl[data-ln="${line}"]`);
+  if (!row) return;
+  pre.querySelectorAll('.flash').forEach(x => x.classList.remove('flash'));
+  row.classList.add('flash');
+  const body = $('dbody');
+  body.scrollTop += row.getBoundingClientRect().top - body.getBoundingClientRect().top - body.clientHeight / 3;
+  pre.querySelectorAll('.tk.hit').forEach(t => t.classList.remove('hit'));
+  if (name) {
+    const [a, b] = range || [line, line];
+    pre.querySelectorAll('.cl').forEach(r => { const ln = +r.dataset.ln; if (ln >= a && ln <= b) r.querySelectorAll('.tk').forEach(t => { if (t.textContent === name) t.classList.add('hit'); }); });
+  }
+}
+function codeCommentBox(path, added) {
+  return `<div class="sec"><div class="cbox"><div class="tgt" id="ccTarget">Click a line number to comment on that line.</div>
+    <textarea id="ccBody" placeholder="Leave a comment (Markdown works)"></textarea>
+    <div class="row">${LOCAL_MODE ? '' : `<button class="btn primary" data-addcode="${esc(path)}">Add to review</button>`}<button class="btn${LOCAL_MODE ? ' primary' : ''}" data-askcode="${esc(path)}">Ask Claude</button><span id="ccMsg"></span></div></div></div>`;
+}
+/** The identifier at token `tk`, with the `qualifier.` written right before it (module, class, self…). */
+function tokenQuery(tk) {
+  const row = tk.closest('.cl'), ln = +row.dataset.ln, raw = curLines[ln - 1] || '';
+  const idx = [...row.querySelectorAll('.tk')].indexOf(tk);
+  const m = [...raw.matchAll(IDENT)].filter(x => !KEYWORDS.has(x[0]))[idx];
+  const prefix = m ? raw.slice(0, m.index) : '';
+  const q = /([A-Za-z_][A-Za-z0-9_]*)\s*\.\s*$/.exec(prefix);
+  return { path: curCode.path, line: ln, name: tk.textContent, qualifier: q ? q[1] : '' };
+}
+function codeMsg(text) { const box = $('codeResults'); if (box) box.innerHTML = `<p class="msg err">${esc(text)}</p>`; }
+function showResults(title, items, name) {
+  const box = $('codeResults');
+  if (!box) return;
+  box.innerHTML = `<div class="sec"><h3>${esc(title)}</h3><div class="reslist">${items.map(i =>
+    `<button data-codego="${esc(i.path)}" data-line="${i.start}" data-end="${i.end}" data-name="${esc(name || '')}"><span>${esc(i.qual === '<module>' ? '(module level)' : i.qual)}</span><span class="p">${esc(i.path)}:${i.start}</span></button>`).join('') || '<p class="empty">None found.</p>'}</div></div>`;
+  box.scrollIntoView({ block: 'nearest' });
+}
+async function goDefinition(q) {
+  const t0 = performance.now();
+  let r;
+  try { r = await hostCall('definition', q); } catch (err) { return codeMsg(err.message); }
+  metric('definition', performance.now() - t0, { found: r.definitions.length, exact: r.exact });
+  const defs = r.definitions || [];
+  if (!defs.length) return codeMsg(`No definition found for ${q.name} in this repo (it may come from a library).`);
+  if (defs.length === 1) return showCode(defs[0].path, defs[0].start, { highlight: q.name, range: [defs[0].start, defs[0].start] });
+  showResults(`${r.exact ? 'Definitions' : 'Possible definitions (same name)'} of ${q.name} (${defs.length})`, defs, q.name);
+}
+async function findUsages(q) {
+  const t0 = performance.now();
+  let r;
+  try { r = await hostCall('usages', q); } catch (err) { return codeMsg(err.message); }
+  metric('usages', performance.now() - t0, { found: r.total || 0 });
+  if (!r.target) return codeMsg(`No definition found for ${q.name || q.qual}, so its usages can't be listed.`);
+  const short = r.target.qual.split('.').pop();
+  showResults(`Usages of ${r.target.qual} (${r.total}${r.total > r.usages.length ? `, first ${r.usages.length}` : ''})`, r.usages, short);
+}
+async function codeSearch(q) {
+  if (!IS_VSCODE || !q) return;
+  showCode.__pending = q;
+  navPush();
+  curDetail = null; curCode = null; reviewOpen = false;
+  $('drawer').hidden = false; $('drawer').classList.add('wide');
+  $('dmeta').innerHTML = `<div class="navbar"><button class="btn" data-navback ${navStack.length ? '' : 'disabled'}>← Back</button><span class="st modified">search</span></div><div class="name">Symbols matching “${esc(q)}”</div><div class="loc">Across the whole repo at ${esc(D.pr.sha)}</div>`;
+  $('dbody').innerHTML = '<div id="codeResults"><p class="empty">Searching…</p></div>';
+  try { const r = await hostCall('symbols', { q }); showResults(`Definitions (${r.symbols.length})`, r.symbols, ''); } catch (err) { codeMsg(err.message); }
+}
+function hideTokMenu() { $('tokMenu').hidden = true; tokQuery = null; }
+if (IS_VSCODE) {
+  $('dbody').addEventListener('click', e => {
+    const tk = e.target.closest('pre.code .tk');
+    if (tk && curCode) {
+      const q = tokenQuery(tk);
+      if (e.metaKey || e.ctrlKey) { hideTokMenu(); goDefinition(q); return; }
+      tokQuery = q;
+      const m = $('tokMenu');
+      m.innerHTML = `<div class="t">${esc(q.qualifier ? q.qualifier + '.' : '')}${esc(q.name)}</div><button data-tok="def">Go to definition</button><button data-tok="use">Find usages</button>`;
+      const r = tk.getBoundingClientRect();
+      m.style.left = Math.min(r.left, innerWidth - 200) + 'px'; m.style.top = (r.bottom + 4) + 'px';
+      m.hidden = false;
+      e.stopPropagation();
+      return;
+    }
+    const gut = e.target.closest('pre.code .gut');
+    if (gut && curCode) {
+      const ln = +gut.parentElement.dataset.ln;
+      codeTarget = { path: curCode.path, line: ln };
+      $('codePre').querySelectorAll('.cl.sel').forEach(x => x.classList.remove('sel'));
+      gut.parentElement.classList.add('sel');
+      const inDiff = gut.parentElement.classList.contains('add');
+      $('ccTarget').textContent = `${curCode.path}:${ln}${inDiff || LOCAL_MODE ? '' : ' (not a changed line: GitHub only accepts comments on lines in the PR diff)'}`;
+      $('ccBody').focus();
+    }
+  });
+  $('tokMenu').addEventListener('click', e => {
+    const b = e.target.closest('[data-tok]');
+    if (!b || !tokQuery) return;
+    const q = tokQuery; hideTokMenu();
+    if (b.dataset.tok === 'def') goDefinition(q); else findUsages(q);
+  });
+  document.addEventListener('click', e => { if (!e.target.closest('#tokMenu')) hideTokMenu(); });
+  $('dbody').addEventListener('scroll', hideTokMenu);
+}
+// ---- Claude conversations: review threads with a Claude Code session over the agent-bus.
+const threadsFor = n => claudeState.threads.filter(t => t.nodeId === n.id || (t.path === n.path && t.line && n.start && t.line >= n.start && t.line <= n.end));
+function renderClaudeThreads(list) {
+  return list.map(t => `<div class="cthread"><div class="th"><b>${esc(t.id)}</b><span>${esc(t.path)}${t.line ? ':' + t.line : ''} · ${esc(t.label)}</span>
+      ${t.waiting ? '<span class="wait">waiting for Claude</span>' : '<span class="answered">answered</span>'}
+      <button class="btn go" data-codego="${esc(t.path)}" data-line="${t.line || 1}" data-end="${t.line || 1}">Open code</button></div>
+    ${t.messages.map(m => `<div class="cmsg ${m.mine ? 'mine' : 'claude'}"><div class="who">${esc(m.mine ? 'You' : m.from)} <span style="color:var(--muted);font-weight:400">${esc(new Date(m.at.includes('T') ? m.at : m.at.replace(' ', 'T') + 'Z').toLocaleString())}</span></div><div class="txt">${esc(m.body)}</div></div>`).join('')}
+    <div class="replybox"><textarea data-followbody="${esc(t.id)}" placeholder="Follow up in this thread"></textarea><div class="row" style="display:flex;gap:8px;align-items:center"><button class="btn" data-followup="${esc(t.id)}">Send</button><span id="fMsg${esc(t.id)}"></span></div></div></div>`).join('');
+}
+function renderClaudeBtn() {
+  const waiting = claudeState.threads.filter(t => t.waiting).length;
+  const replies = claudeState.threads.reduce((s, t) => s + t.messages.filter(m => !m.mine).length, 0) + claudeState.feed.length;
+  $('claudeBtn').textContent = waiting ? `Claude (${waiting} waiting)` : claudeState.threads.length ? `Claude (${claudeState.threads.length})` : 'Claude';
+  $('claudeBtn').classList.toggle('new', replies > claudeSeen && !claudeOpen);
+}
+function onClaudeUpdate() {
+  renderClaudeBtn();
+  if (claudeOpen) showClaude();
+  else if (curDetail && !$('drawer').hidden && threadsFor(byId[curDetail]).length) { const st = $('dbody').scrollTop; showDetails(curDetail); $('dbody').scrollTop = st; }
+}
+function showClaude() {
+  claudeOpen = true; reviewOpen = false; curDetail = null; curCode = null;
+  claudeSeen = claudeState.threads.reduce((s, t) => s + t.messages.filter(m => !m.mine).length, 0) + claudeState.feed.length;
+  renderClaudeBtn();
+  $('drawer').hidden = false; $('drawer').classList.add('wide');
+  $('dmeta').innerHTML = `<span class="st modified">claude</span><div class="name">Review with a Claude Code session</div>
+    <div class="loc">Messages go over your agent-bus. A Claude session listening on the channel answers in each thread.</div>`;
+  const threads = claudeState.threads.slice().reverse();
+  $('dbody').innerHTML = `<div class="sec"><h3>1 · Channel</h3><div class="cbox"><div class="row">
+      <input id="chanInput" value="${esc(claudeState.channel)}" style="flex:1;min-width:200px;font-family:var(--font-mono);font-size:12px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--fg)">
+      <button class="btn" data-savechannel="1">Use this channel</button></div><span id="chMsg"></span></div></div>
+    <div class="sec"><h3>2 · Start the Claude session</h3><p class="empty" style="margin-bottom:6px">Paste this into the Claude Code session that should answer (usually the one that wrote the change). It listens on the channel and replies in each thread.</p>
+      <div class="prompt">${esc(claudeState.prompt)}</div><div class="row" style="display:flex;gap:8px;margin-top:6px"><button class="btn primary" data-copyprompt="1">Copy instructions</button>${LOCAL_MODE ? '<button class="btn" data-rescan="1">Re-scan changes</button>' : ''}</div></div>
+    <div class="sec"><h3>3 · Threads (${threads.length})</h3>${threads.length ? `<div style="display:grid;gap:8px">${renderClaudeThreads(threads)}</div>` : '<p class="empty">No threads yet. Open a node or a file, pick a line, and press <b>Ask Claude</b>.</p>'}</div>
+    ${claudeState.feed.length ? `<div class="sec"><h3>Other messages on the channel (${claudeState.feed.length})</h3><div style="display:grid;gap:6px">${claudeState.feed.slice().reverse().map(m =>
+      `<div class="cthread"><div class="cmsg claude"><div class="who">${esc(m.from)}</div><div class="txt">${esc(m.body)}</div></div></div>`).join('')}</div></div>` : ''}`;
+}
+function showReview() {
+  reviewOpen = true; curDetail = null;
+  claudeOpen = false;
+  curCode = null; $('drawer').classList.remove('wide');
+  $('drawer').hidden = false;
+  $('dmeta').innerHTML = `<span class="st modified">review</span><div class="name">Your review on #${D.pr.number}</div><div class="loc">Nothing goes to GitHub until you submit.</div>`;
+  const where = p => p.kind === 'reply' ? `reply · ${p.path}${p.line ? ':' + p.line : ''}` : `${p.path}:${p.line}${p.side === 'LEFT' ? ' (old)' : ''}`;
+  const items = pendingReview.map(p => `<div class="it"><div class="h"><span>${esc(where(p))}</span><button class="btn danger" data-rmpend="${esc(p.id)}">Remove</button></div><div class="txt">${esc(p.body)}</div></div>`).join('');
+  $('dbody').innerHTML = `<div class="sec"><h3>Comments (${pendingReview.length})</h3><div class="pend">${items || '<p class="empty">No comments yet. Open a node, click a line in its diff, and add a comment.</p>'}</div></div>
+    <div class="sec"><h3>Summary</h3><textarea id="rvSummary" placeholder="Optional summary for the review">${esc(store.get('prg.rvsummary') || '')}</textarea></div>
+    <div class="sec"><div class="cbox"><div class="row">
+      <button class="btn primary" data-submit="COMMENT">Comment</button><button class="btn" data-submit="APPROVE">Approve</button>
+      <button class="btn" data-submit="REQUEST_CHANGES">Request changes</button><button class="btn danger" data-discard="1">Discard all</button></div>
+      <div id="rvMsg"></div><p class="empty">Each button asks for a second click to confirm.</p></div></div>`;
+  $('rvSummary').addEventListener('input', e => store.set('prg.rvsummary', e.target.value));
+}
+// Two-step buttons: the first click arms, a second click within 4 s runs.
+function armed(btn) {
+  if (btn.classList.contains('armed')) { btn.classList.remove('armed'); return true; }
+  btn.classList.add('armed'); btn.dataset.label = btn.dataset.label || btn.textContent; btn.textContent = 'Click again: ' + btn.dataset.label;
+  setTimeout(() => { btn.classList.remove('armed'); btn.textContent = btn.dataset.label; }, 4000);
+  return false;
+}
+if (IS_VSCODE) {
+  $('reviewBtn').addEventListener('click', showReview);
+  $('claudeBtn').addEventListener('click', showClaude);
+  $('rescanBtn').addEventListener('click', () => HOST.postMessage({ type: 'refreshMap' }));
+  if (LOCAL_MODE) { $('reviewBtn').hidden = true; $('rescanBtn').hidden = false; }
+  renderClaudeBtn();
+  $('dbody').addEventListener('dblclick', e => {
+    const ln = e.target.closest('.ln'); if (!ln || !curDetail || ln.dataset.side !== 'RIGHT') return;
+    HOST.postMessage({ type: 'open', path: byId[curDetail].path, line: +ln.dataset.line });
+  });
+}
+$('drawer').addEventListener('click', e => {
+  const ln = e.target.closest('.ln');
+  if (ln && curDetail) {
+    commentTarget = { id: curDetail, side: ln.dataset.side, line: +ln.dataset.line };
+    document.querySelectorAll('pre.diff .sel').forEach(x => x.classList.remove('sel')); ln.classList.add('sel');
+    $('cTarget').textContent = `${byId[curDetail].path}:${commentTarget.line} (${commentTarget.side === 'LEFT' ? 'old' : 'new'} side)`;
+    $('cBody').focus();
+    return;
+  }
+  const op = e.target.closest('[data-open]'); if (op) return HOST.postMessage({ type: 'open', path: op.dataset.open, line: +op.dataset.line });
+  if (e.target.closest('[data-navback]')) return navBack();
+  const cl = e.target.closest('[data-codeline]'); if (cl) return scrollToLine(+cl.dataset.codeline);
+  const cg = e.target.closest('[data-codego]');
+  if (cg) { const a = +cg.dataset.line, b = +cg.dataset.end; return showCode(cg.dataset.codego, a, { highlight: cg.dataset.name || undefined, range: [a, b || a] }); }
+  const vf = e.target.closest('[data-viewfile]'); if (vf) return showCode(vf.dataset.viewfile, +vf.dataset.line || 1);
+  const nu = e.target.closest('[data-nodeusages]');
+  if (nu) { const n = byId[nu.dataset.nodeusages]; return findUsages({ path: n.path, qual: n.label }); }
+  const ask = e.target.closest('[data-askclaude]');
+  if (ask) {
+    const n = byId[ask.dataset.askclaude], body = $('cBody').value.trim();
+    if (!body) return msg('cMsg', 'Write the question or comment first.');
+    const t = commentTarget && commentTarget.id === n.id ? commentTarget : null;
+    hostCall('askClaude', { path: n.path, line: t ? t.line : n.start || null, side: t ? t.side : 'RIGHT', nodeId: n.id, body })
+      .then(threads => { claudeState.threads = threads; $('cBody').value = ''; msg('cMsg', 'Sent to the Claude channel.', true); onClaudeUpdate(); })
+      .catch(err => msg('cMsg', err.message));
+    return;
+  }
+  const askc = e.target.closest('[data-askcode]');
+  if (askc) {
+    const body = $('ccBody').value.trim();
+    if (!codeTarget || codeTarget.path !== askc.dataset.askcode) return msg('ccMsg', 'Click a line number first.');
+    if (!body) return msg('ccMsg', 'Write the question or comment first.');
+    const node = D.nodes.find(x => x.path === codeTarget.path && x.parent && !x.context && x.start && codeTarget.line >= x.start && codeTarget.line <= x.end);
+    hostCall('askClaude', { path: codeTarget.path, line: codeTarget.line, side: 'RIGHT', nodeId: node ? node.id : null, body })
+      .then(threads => { claudeState.threads = threads; $('ccBody').value = ''; msg('ccMsg', 'Sent to the Claude channel.', true); renderClaudeBtn(); })
+      .catch(err => msg('ccMsg', err.message));
+    return;
+  }
+  const fu = e.target.closest('[data-followup]');
+  if (fu) {
+    const id = fu.dataset.followup, box = document.querySelector(`[data-followbody="${CSS.escape(id)}"]`), body = box.value.trim();
+    if (!body) return msg('fMsg' + id, 'Write the follow-up first.');
+    hostCall('askClaude', { threadId: id, body })
+      .then(threads => { claudeState.threads = threads; box.value = ''; onClaudeUpdate(); })
+      .catch(err => msg('fMsg' + id, err.message));
+    return;
+  }
+  if (e.target.closest('[data-savechannel]')) {
+    hostCall('setChannel', { channel: $('chanInput').value }).then(st => { claudeState = st; showClaude(); msg('chMsg', 'Channel saved. Copy the instructions again for the session.', true); }).catch(err => msg('chMsg', err.message));
+    return;
+  }
+  if (e.target.closest('[data-copyprompt]')) { HOST.postMessage({ type: 'copy', text: claudeState.prompt }); return; }
+  if (e.target.closest('[data-rescan]')) { HOST.postMessage({ type: 'refreshMap' }); return; }
+  const acd = e.target.closest('[data-addcode]');
+  if (acd) {
+    const body = $('ccBody').value.trim();
+    if (!codeTarget || codeTarget.path !== acd.dataset.addcode) return msg('ccMsg', 'Click a line number first.');
+    if (!body) return msg('ccMsg', 'Write the comment first.');
+    hostCall('addComment', { path: codeTarget.path, line: codeTarget.line, side: 'RIGHT', body, nodeId: null })
+      .then(items => { pendingReview = items; renderReviewBtn(); $('ccBody').value = ''; msg('ccMsg', `Added. ${items.length} in your review.`, true); })
+      .catch(err => msg('ccMsg', err.message));
+    return;
+  }
+  const col = e.target.closest('[data-collapse]');
+  if (col) { const fid = col.dataset.collapse; if (collapsed.has(fid)) collapsed.delete(fid); else collapsed.add(fid); applyFilters().then(() => showDetails(fid)); return; }
+  const ac = e.target.closest('[data-addc]');
+  if (ac) {
+    const n = byId[ac.dataset.addc], body = $('cBody').value.trim();
+    if (!commentTarget || commentTarget.id !== n.id) return msg('cMsg', 'Click a line in the diff first.');
+    if (!body) return msg('cMsg', 'Write the comment first.');
+    hostCall('addComment', { path: n.path, line: commentTarget.line, side: commentTarget.side, body, nodeId: n.id })
+      .then(items => { pendingReview = items; renderReviewBtn(); $('cBody').value = ''; msg('cMsg', `Added. ${items.length} in your review.`, true); })
+      .catch(err => msg('cMsg', err.message));
+    return;
+  }
+  const rp = e.target.closest('[data-reply]');
+  if (rp) {
+    const n = byId[curDetail], ti = +rp.dataset.reply, t = n.comments[ti], box = document.querySelector(`[data-replybody="${ti}"]`), body = box.value.trim();
+    if (!body) return msg('rMsg' + ti, 'Write the reply first.');
+    hostCall('addReply', { threadId: t.thread_id, body, path: n.path, line: t.line, nodeId: n.id })
+      .then(items => { pendingReview = items; renderReviewBtn(); box.value = ''; msg('rMsg' + ti, `Added. ${items.length} in your review.`, true); })
+      .catch(err => msg('rMsg' + ti, err.message));
+    return;
+  }
+  const rm = e.target.closest('[data-rmpend]');
+  if (rm) { hostCall('removePending', { id: rm.dataset.rmpend }).then(items => { pendingReview = items; renderReviewBtn(); showReview(); }); return; }
+  const sb = e.target.closest('[data-submit]');
+  if (sb) {
+    if (!armed(sb)) return;
+    msg('rvMsg', 'Submitting…', true);
+    hostCall('submit', { event: sb.dataset.submit, body: $('rvSummary').value.trim() })
+      .then(r => { store.set('prg.rvsummary', ''); msg('rvMsg', r || 'Review submitted.', true); })
+      .catch(err => msg('rvMsg', err.message));
+    return;
+  }
+  const dc = e.target.closest('[data-discard]');
+  if (dc) { if (!armed(dc)) return; hostCall('discard').then(items => { pendingReview = items; renderReviewBtn(); showReview(); }); return; }
+  const rv = e.target.closest('[data-review]'); if (rv) return setReviewed(rv.dataset.review, !isReviewed(rv.dataset.review));
+  const g = e.target.closest('[data-go]'); if (g) return focusNode(g.dataset.go);
+  const x = e.target.closest('[data-expand]'); if (x) { x.hidden = true; document.querySelector(`[data-rest="${x.dataset.expand}"]`).hidden = false; }
+});
+$('closeDrawer').addEventListener('click', () => { $('drawer').hidden = true; reviewOpen = false; claudeOpen = false; });
+$('overview').addEventListener('click', showOverview);
+
+// ---- file index
+const fileNodes = D.nodes.filter(n => !n.parent);
+const fileSize = f => f.add + f.rem;
+const fileThreads = f => threadsOf(f) + (kids[f.id] || []).reduce((s,k) => s + threadsOf(byId[k]), 0);
+let sortBy = store.get('prg.sort') || 'path';
+function renderTree() {
+  const q = $('fileFilter').value.trim().toLowerCase();
+  const match = f => !q || f.path.toLowerCase().includes(q) || (kids[f.id] || []).some(k => byId[k].label.toLowerCase().includes(q));
+  const sorter = { path: (a,b) => a.path.localeCompare(b.path), size: (a,b) => fileSize(b) - fileSize(a), threads: (a,b) => fileThreads(b) - fileThreads(a) || a.path.localeCompare(b.path) }[sortBy];
+  const row = f => {
+    const dir = f.path.includes('/') ? f.path.slice(0, f.path.lastIndexOf('/') + 1) : '';
+    const t = fileThreads(f);
+    const syms = (kids[f.id] || []).map(k => byId[k]).filter(s => !s.context && (!q || f.path.toLowerCase().includes(q) || s.label.toLowerCase().includes(q)));
+    const on = reviewable(f) && isReviewed(f.id);
+    const rv = reviewable(f)
+      ? `<button class="rvbtn${isStale(f.id) ? ' stale' : ''}" data-review="${esc(f.id)}" aria-pressed="${on}" aria-label="Reviewed: ${esc(f.path)}" title="${on ? 'Reviewed. Click to unmark' : isStale(f.id) ? 'Reviewed at an older commit. Click to mark again' : 'Mark as reviewed'}">✓</button>`
+      : '<span></span>';
+    return `<div class="fwrap">${rv}<button class="frow${on ? ' reviewed' : ''}" data-id="${esc(f.id)}"><i class="dot ${f.status}"></i><span class="p">${esc(dir)}<b>${esc(f.path.slice(dir.length))}</b></span><span class="num">${f.add || f.rem ? `<span class="a">+${f.add}</span> <span class="d">−${f.rem}</span>` : ''}${t ? ` <span class="t">(${t})</span>` : ''}</span></button></div>` +
+      syms.map(s => `<button class="srow${on ? ' reviewed' : ''}" data-id="${esc(s.id)}"><i class="dot ${s.status}"></i><span class="n">${esc(s.label)}</span><span class="num">${threadsOf(s) ? `<span class="t">(${threadsOf(s)})</span> ` : ''}<span class="a">+${s.add}</span> <span class="d">−${s.rem}</span></span></button>`).join('');
+  };
+  const changed = fileNodes.filter(f => !f.context && match(f)).sort(sorter);
+  const ctx = fileNodes.filter(f => f.context && match(f)).sort(sorter);
+  $('tree').innerHTML = (changed.map(row).join('') || '<p class="empty" style="padding:6px">No changed file matches.</p>') +
+    (ctx.length ? `<div class="ctxhead">Unchanged files that call changes (${ctx.length})</div>` + ctx.map(row).join('') : '');
+}
+$('tree').addEventListener('click', e => { const rv = e.target.closest('[data-review]'); if (rv) return setReviewed(rv.dataset.review, !isReviewed(rv.dataset.review)); const r = e.target.closest('[data-id]'); if (r) { focusNode(r.dataset.id); if ($('index').classList.contains('float') && matchMedia('(max-width: 760px)').matches) setIndex(false); } });
+$('fileFilter').addEventListener('input', renderTree);
+document.querySelectorAll('.sortbar .btn').forEach(b => {
+  b.setAttribute('aria-pressed', String(b.dataset.sort === sortBy));
+  b.addEventListener('click', () => { sortBy = b.dataset.sort; store.set('prg.sort', sortBy); document.querySelectorAll('.sortbar .btn').forEach(x => x.setAttribute('aria-pressed', String(x === b))); renderTree(); });
+});
+function setIndex(open) {
+  $('index').hidden = !open;
+  $('toggleIndex').setAttribute('aria-pressed', String(open));
+  store.set('prg.index', open ? '1' : '0');
+  cy.resize();
+  if (open) renderTree();
+}
+function setPinned(pin) {
+  $('index').classList.toggle('float', !pin);
+  $('pinIndex').setAttribute('aria-pressed', String(pin));
+  $('pinIndex').textContent = pin ? 'Unpin' : 'Pin';
+  store.set('prg.pin', pin ? '1' : '0');
+  cy.resize();
+}
+$('toggleIndex').addEventListener('click', () => setIndex($('index').hidden));
+$('closeIndex').addEventListener('click', () => setIndex(false));
+$('pinIndex').addEventListener('click', () => setPinned($('index').classList.contains('float')));
+setPinned(store.get('prg.pin') === '1');
+setIndex(store.get('prg.index') === '1');
+
+// ---- search
+const searchItems = D.nodes.map(n => ({ id: n.id, name: n.parent ? n.label : n.path.split('/').pop(), path: n.path, kind: kids[n.id] || !n.parent ? 'file' : n.kind, n }));
+let active = 0, hits = [];
+function runSearch() {
+  const q = $('q').value.trim().toLowerCase();
+  if (!q) { $('results').hidden = true; return; }
+  const score = it => { const nm = it.name.toLowerCase(), p = it.path.toLowerCase();
+    if (nm === q) return 0; if (nm.startsWith(q)) return 1; if (nm.includes(q)) return 2; if (p.includes(q)) return 3; return 9; };
+  hits = searchItems.map(it => [score(it), it]).filter(([s]) => s < 9).sort((a,b) => a[0]-b[0] || (a[1].n.context - b[1].n.context) || a[1].name.localeCompare(b[1].name)).slice(0, 14).map(x => x[1]);
+  active = 0;
+  $('results').innerHTML = hits.length ? hits.map((h, i) => `<button class="res${i === 0 ? ' on' : ''}" role="option" data-id="${esc(h.id)}"><i class="dot ${h.n.status}"></i><span class="nm">${esc(h.name)}${h.n.context ? ' · unchanged' : ''}</span><span class="pt"><span class="kind">${esc(h.kind)}</span> ${esc(h.path)}</span></button>`).join('')
+    : '<p class="empty" style="padding:8px">No changed file or symbol matches.</p>';
+  if (IS_VSCODE) $('results').insertAdjacentHTML('beforeend', `<button class="res" role="option" data-codesearch="1"><i class="dot unchanged"></i><span class="nm">Search the whole repo for “${esc(q)}”</span><span class="pt"><span class="kind">code</span> definitions in every file</span></button>`);
+  $('results').hidden = false;
+}
+function pick(id) { $('results').hidden = true; $('q').blur(); focusNode(id); }
+$('q').addEventListener('input', runSearch);
+$('q').addEventListener('focus', runSearch);
+$('q').addEventListener('keydown', e => {
+  const opts = [...$('results').querySelectorAll('.res')];
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!opts.length) return; active = (active + (e.key === 'ArrowDown' ? 1 : opts.length - 1)) % opts.length; opts.forEach((o,i) => o.classList.toggle('on', i === active)); opts[active].scrollIntoView({ block: 'nearest' }); }
+  else if (e.key === 'Enter' && hits[active]) { e.preventDefault(); pick(hits[active].id); }
+  else if (e.key === 'Enter' && IS_VSCODE && $('q').value.trim()) { e.preventDefault(); $('results').hidden = true; codeSearch($('q').value.trim()); }
+  else if (e.key === 'Escape') { $('results').hidden = true; $('q').blur(); }
+});
+$('results').addEventListener('mousedown', e => {
+  const r = e.target.closest('.res');
+  if (!r) return;
+  e.preventDefault();
+  if (r.dataset.codesearch) { $('results').hidden = true; codeSearch($('q').value.trim()); return; }
+  pick(r.dataset.id);
+});
+$('q').addEventListener('blur', () => setTimeout(() => { $('results').hidden = true; }, 120));
+
+// Review state on the graph, the header pill, the file index and the open drawer.
+function refreshReview() {
+  const files = fileNodes.filter(reviewable), done = files.filter(f => isReviewed(f.id)).length;
+  $('prReview').textContent = `${done}/${files.length} files reviewed`;
+  $('prReview').classList.toggle('done', files.length > 0 && done === files.length);
+  cy.batch(() => cy.nodes().forEach(nd => {
+    const n = byId[nd.id()];
+    if (!n || n.context) return;
+    const on = isReviewed(fileOf(n.id));
+    nd.toggleClass('reviewed', on);
+    if (!n.parent) { nd.data('display', (on ? '✓ ' : '') + nd.data('base')); if (nd.data('cbase')) nd.data('cdisplay', (on ? '✓ ' : '') + nd.data('cbase')); }
+  }));
+  if (!$('index').hidden) renderTree();
+  if (curDetail && !$('drawer').hidden) { const st = $('dbody').scrollTop; showDetails(curDetail); $('dbody').scrollTop = st; }
+  if ($('hideReviewed').checked) applyFilters();
+}
+refreshReview();
+if (IS_VSCODE) HOST.postMessage({ type: 'ready' });
+
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input, textarea')) return;
+  if ((e.key === 'v' || e.key === 'V') && curDetail && !$('drawer').hidden && reviewable(byId[fileOf(curDetail)])) { setReviewed(fileOf(curDetail), !isReviewed(fileOf(curDetail))); return; }
+  if (e.key === '/') { e.preventDefault(); $('q').focus(); }
+  else if (e.key === 'f' || e.key === 'F') setIndex($('index').hidden);
+  else if (e.key === 'Escape') { if (!$('tokMenu').hidden) hideTokMenu(); else if (!$('drawer').hidden) $('drawer').hidden = true; else setIndex(false); }
+  else if (e.key === 'Backspace' && navStack.length && !$('drawer').hidden) { e.preventDefault(); navBack(); }
+});
+
+</script>
