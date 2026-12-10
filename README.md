@@ -11,34 +11,138 @@ Drishti shows a pull request, or your uncommitted work, as a **graph of the code
 - **Real IntelliSense at the PR head:** "Open in editor" can open a detached git worktree of the PR head in its own window, with the map open there too.
 
 
-| Part | What it is |
+![The change map of a pull request](docs/images/overview.png)
+
+## Install in VS Code
+
+Drishti isn't on the VS Code Marketplace yet. Install it from a release:
+
+1. Download `drishti-0.1.0.vsix` from the [latest release](https://github.com/gurvinder-singh-yadav/drishti/releases/latest).
+2. Install it in one of these ways:
+   - **Extensions** view → `···` menu → **Install from VSIX…** → pick the file, or
+   - from a terminal:
+     ```bash
+     code --install-extension drishti-0.1.0.vsix
+     ```
+3. Reload VS Code (**Developer: Reload Window**).
+
+**Requirements:**
+- macOS on Apple silicon (the release has a prebuilt `darwin-arm64` engine). For other platforms, [build from source](#build-from-source).
+- `git`.
+- The [GitHub CLI](https://cli.github.com/) `gh`, logged in (`gh auth login`), for pull requests. Local self-review doesn't need it.
+- `python3`, only for the Claude review threads.
+
+## How to use it
+
+### Review a pull request
+
+1. Open a folder that is a git clone, or a parent folder of several clones.
+2. Command Palette (`⇧⌘P`) → **Drishti: Open PR…**.
+3. Pick an open PR from the list, or type its number. The PR of your current branch comes first.
+
+The map opens in a few seconds. Every changed function, method, class and constant is a box, grouped by file:
+
+| Color | Meaning |
 |---|---|
-| `engine/` | Rust engine (tree-sitter). Reads git + `gh`, writes the graph. |
-| `template.html` | The page (Cytoscape + ELK). Same file for the browser and for VS Code. |
-| `vscode/` | VS Code extension: the page in a panel, diffs on demand, batched review comments. |
-| `bench/` | Synthetic large-PR generator and headless-Chrome measurements. |
+| Green | added |
+| Amber | modified |
+| Red | deleted |
+| Dashed | unchanged code that calls a changed symbol (turn on **Callers**) |
 
-## VS Code
+Arrows are calls. Hover a box to highlight what it calls (out) and what calls it (in).
 
-Command palette → **Drishti: Open PR…** (the PR of the current branch is pre-filled).
+### Read a change and comment on it
 
-- Search (`/`), file index (`F`), mark files reviewed (`V`), Callers / Tests / Minor / Hide reviewed filters.
-- Large PRs open grouped by file (one node per file, edges merged as ×N); click a file to expand it. Above 400 files the smallest ones are left out of the graph but stay in search and the file index.
-- **Comment:** open a node, click a line in its diff, write, **Add to review**. Reply to existing threads from the thread itself. Double-click a diff line or use **Open in editor** to jump to the file (read-only at the PR head when your checkout is on another commit).
-- **Review (N)** in the toolbar lists the pending comments. Submit as Comment, Approve or Request changes (each needs a second click). Everything goes to GitHub as **one review** through your `gh` login; nothing is sent before that. If a comment fails (for example, a line outside the PR's diff), the rest stay on the pending review and the failed one is named so you can fix and resubmit.
-- Pending comments survive reloads (kept per repo + PR). If the PR gets new commits, they are kept and you are warned that lines may have moved.
+Click a box. The side panel shows the symbol's own diff, its callers and tests, and the PR's review threads on it.
 
-Diagnostics: every step is timed and appended to `metrics.jsonl` in the extension's global storage (`~/Library/Application Support/Code/User/globalStorage/gurvinder-singh-yadav.drishti/`), and mirrored to **View → Output → Drishti**. **Drishti: Show Diagnostics** summarises them: slowest steps (p50/p95/max), recent opens with the engine's stage breakdown and the page's first view, stalls (an engine stage over 15 s, the webview not answering its 5 s ping, page tasks over 100 ms with the action that caused them) and errors. **Drishti: Open Metrics File** opens the raw log. While the engine runs, the progress notice shows the current stage and how long it has taken.
+- Click a line in the diff, write a comment, then click **Add to review**.
+- Reply to an existing thread from the thread itself.
+- **Mark file as reviewed** (`V`) dims the file. Turn on **Hide reviewed** to show only what is left.
 
-Build and install:
+![A changed function with its diff, a review thread and a new comment](docs/images/diff-and-comment.png)
+
+### Navigate the code
+
+- **View file** shows the whole file at the PR head, with its outline.
+- Click any name for **Go to definition** or **Find usages**; `⌘`-click jumps straight to the definition. **← Back** returns.
+- Search (`/`) finds files and symbols in the PR. **Search the whole repo** finds definitions anywhere.
+
+![The whole file, with go to definition and find usages](docs/images/code-navigation.png)
+
+![Callers, tests and usages of a new function](docs/images/find-usages.png)
+
+**Open in editor** opens the file in VS Code at that line. If your checkout isn't at the PR head, Drishti asks how to open files:
+- **Separate worktree (recommended):** a detached `git worktree` of the PR head opens in its own window, with full go to definition, and the same map opens there too. Your checkout is never touched.
+- **Read-only at the PR head:** fast, but language servers don't run on it.
+- **Your checkout:** language servers work, but you see your branch's version of the file.
+
+### Submit the review
+
+**Review (N)** in the toolbar lists your pending comments. Add a summary, then choose **Comment**, **Approve** or **Request changes**; each needs a second click to confirm. Everything goes to GitHub as **one review** through your `gh` login, and nothing is sent before that. Pending comments survive a reload of VS Code.
+
+![The pending review before it is submitted](docs/images/review.png)
+
+### Find anything
+
+Press `/` to search files and symbols. Press `F` for the file index; you can pin it as a side panel. The **Callers**, **Tests** and **Minor** filters add or remove context.
+
+![Search across files and symbols](docs/images/search-and-index.png)
+
+### Review your own changes before a PR
+
+Command Palette → **Drishti: Review Local Changes…**, then pick a base: the remote's default branch, **Uncommitted changes only**, another branch, or any ref. The map shows everything on your branch, committed, staged, unstaged and untracked, against that base. Drishti snapshots your working tree into a temporary commit; your index, stash and files are never touched. Click **Re-scan changes** after you edit.
+
+### Discuss the change with a Claude Code session
+
+From any line, press **Ask Claude**. The comment, the file, the line and the code around it go to a Claude Code session, usually the one that wrote the change. Its answer comes back into the thread in the map, and you can follow up there. If you ask for a fix, the session makes it, and **Re-scan changes** shows the new diff.
+
+![Review threads with a Claude Code session (demo data)](docs/images/claude-review.png)
+
+Setup, once:
+
+1. Run an **agent-bus** MCP server: a small SQLite message bus that Claude Code sessions use through MCP tools (`wait_for_message`, `reply`, ...). Register it in `~/.claude.json` as `agent-bus`, with an `AGENT_BUS_DB` env var for its database file. Drishti reads that path. You can also set it with the setting `drishti.agentBusDb`. The schema Drishti writes is in [`vscode/scripts/bus.py`](vscode/scripts/bus.py).
+2. In the map, open **Claude** → **Copy instructions**, and paste them into the Claude Code session that should answer. It listens on the review's channel until you tell it to stop.
+
+The bus is pull-based: the session sees a message only while it waits on the channel.
+
+### Large pull requests
+
+Above 150 changed symbols the map starts grouped: one box per file, with merged edges marked ×N. Click a file to expand it, or click **Group by file** to switch. Above 400 files the smallest ones stay out of the graph, but search and the file index still find them. A 155k-line PR opens in about a second (see [performance](#measured-performance-this-laptop)).
+
+### Diagnostics
+
+Every step is timed and written to `metrics.jsonl` in the extension's storage, and to **View → Output → Drishti**. **Drishti: Show Diagnostics** summarizes the slowest steps, recent opens, stalls and errors. **Drishti: Open Metrics File** opens the raw log.
+
+## Build from source
+
+You need Rust (stable) and Node 20+.
 
 ```bash
+git clone https://github.com/gurvinder-singh-yadav/drishti && cd drishti
 cd engine && cargo build --release && cd ../vscode
 npm ci
-npm run package     # copies template.html + drishti into the extension, compiles, builds the .vsix
-"/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code" --install-extension drishti-0.1.0.vsix --force
-npm run smoke -- <path to a clone> <open PR number>   # extension-host smoke test (no GitHub writes)
+npm run package                 # copies template.html + the engine into the extension, builds drishti-<version>.vsix
+code --install-extension drishti-0.1.0.vsix --force
 ```
+
+For another platform, change `--target darwin-arm64` in `vscode/package.json` to [your target](https://code.visualstudio.com/api/working-with-extensions/publishing-extension#platformspecific-extensions) (for example `linux-x64` or `win32-x64`).
+
+Tests:
+
+```bash
+cd engine && cargo test && cargo clippy
+cd vscode && npm run smoke -- <path to a clone> <open PR number>   # extension-host smoke test, no GitHub writes
+```
+
+## Repository layout
+
+| Part | What it is |
+|---|---|
+| `engine/` | Rust engine (tree-sitter). Reads git and `gh`, writes the graph; `drishti serve` answers code-navigation queries. |
+| `template.html` | The page (Cytoscape + ELK). The same file for the browser and for VS Code. |
+| `vscode/` | The VS Code extension. |
+| `bench/` | Large-PR generator, headless-Chrome measurements, review-flow checks and the README screenshot script. |
+| `docs/images/` | README screenshots, made from a small demo repo with `bench/screenshots.mjs`. |
 
 ## drishti (CLI)
 
@@ -73,14 +177,6 @@ Browser build (ELK on the main thread): first view about 1.1 s, expanding a file
 Real PRs: a Python service PR touching 1,478 code files takes about 6 s, almost all of it `git fetch` and `gh` over the network; parsing is 35 ms cached.
 
 Re-measure: `node bench/measure.mjs <page>` (headless Chrome over the DevTools protocol), `node bench/vscode_flow.mjs <url>` for the VS Code-mode review flow (page built with `bench/vscode_sim.py`).
-
-## Claude sessions
-
-**Review with Claude** needs an agent-bus MCP server: a small SQLite message bus that Claude Code sessions reach through MCP tools (`wait_for_message`, `reply`, ...). The extension writes to the same SQLite file (`vscode/scripts/bus.py` documents the schema). Point the setting `drishti.agentBusDb` at it, or register the server as `agent-bus` in `~/.claude.json` with an `AGENT_BUS_DB` env var. In the map, open **Claude**, copy the instructions into the Claude Code session that should answer, and press **Ask Claude** on any line.
-
-## Requirements
-
-`git`, the GitHub CLI `gh` (logged in) for PRs, `python3` for the Claude bus, and Rust + Node 20+ to build. The packaged extension targets macOS arm64; build the engine for your platform and change `--target` in `vscode/package.json` for others.
 
 ## License
 
