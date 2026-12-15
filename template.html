@@ -128,7 +128,22 @@ pre.diff .h { color: var(--accent); background: var(--surface-2); } pre.diff .f 
 .toplist .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Code view (VS Code only) */
-.drawer.wide { width: min(1000px, calc(100% - 28px)); }
+.drawer.wide { width: min(var(--dwide, 1000px), calc(100% - 28px)); }
+/* resize: drag the left edge for width, the bottom edge for height (the top edge on narrow screens) */
+.drawer { width: min(var(--dw, 520px), calc(100% - 28px)); }
+.drawer.sized-h { bottom: auto; height: min(var(--dh), calc(100% - 28px)); }
+.dgrip { position: absolute; z-index: 2; touch-action: none; }
+.dgrip::after { content: ""; position: absolute; border-radius: 2px; background: var(--line); opacity: 0; transition: opacity .15s, background .15s; }
+.dgrip-x { left: -5px; top: 10px; bottom: 10px; width: 10px; cursor: col-resize; }
+.dgrip-x::after { left: 3px; top: calc(50% - 22px); width: 4px; height: 44px; }
+.dgrip-y { left: 10px; right: 10px; bottom: -5px; height: 10px; cursor: row-resize; }
+.dgrip-y::after { top: 3px; left: calc(50% - 22px); height: 4px; width: 44px; }
+.drawer:hover .dgrip::after, .dgrip:focus-visible::after { opacity: 1; }
+.dgrip:hover::after, .dgrip:focus-visible::after, body.dresizing .dgrip::after { background: var(--accent); opacity: 1; }
+.dgrip:focus-visible { outline: none; }
+body.dresizing, body.dresizing * { user-select: none !important; }
+body.dresizing.dx, body.dresizing.dx * { cursor: col-resize !important; }
+body.dresizing.dy, body.dresizing.dy * { cursor: row-resize !important; }
 pre.code { margin: 0; font-family: var(--font-mono); font-size: 12px; line-height: 1.55; border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; background: var(--surface); }
 pre.code .cl { display: flex; min-width: max-content; }
 pre.code .gut { flex: none; width: 4.5em; padding: 0 8px; text-align: right; color: var(--muted); user-select: none; cursor: pointer; border-right: 1px solid var(--line); }
@@ -193,7 +208,9 @@ pre.diff span.sel { box-shadow: inset 3px 0 0 var(--accent); background: var(--a
   .top { padding: 8px 16px; }
   .search { max-width: none; flex-basis: 100%; order: 5; }
   .index, .index.float { position: absolute; left: 0; top: 0; bottom: 0; width: min(320px, 88vw); z-index: 4; }
-  .drawer { left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; height: 62%; }
+  .drawer, .drawer.wide, .drawer.sized-h { left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; height: var(--dsheet, 62%); max-height: calc(100% - 16px); }
+  .dgrip-x { display: none; }
+  .dgrip-y { top: -5px; bottom: auto; }
   .legend { display: none; }
   #pinIndex { display: none; }
 }
@@ -238,6 +255,8 @@ pre.diff span.sel { box-shadow: inset 3px 0 0 var(--accent); background: var(--a
     <span><i class="sw added"></i>added</span><span><i class="sw modified"></i>modified</span><span><i class="sw deleted"></i>deleted</span><span><i class="sw unchanged"></i>unchanged caller</span><span><i class="sw reviewed"></i>✓ reviewed</span><span>──▶ calls / uses</span><span>hover a node: <b style="color:var(--accent)">out</b> / <b style="color:var(--mod)">in</b></span>
   </div>
   <section class="drawer" id="drawer" aria-live="polite" hidden>
+    <div class="dgrip dgrip-x" id="dgripX" role="separator" aria-orientation="vertical" aria-label="Resize the panel width" title="Drag to resize · double-click to reset" tabindex="0"></div>
+    <div class="dgrip dgrip-y" id="dgripY" role="separator" aria-orientation="horizontal" aria-label="Resize the panel height" title="Drag to resize · double-click to reset" tabindex="0"></div>
     <div class="dh"><div class="meta" id="dmeta"></div><button class="btn" id="closeDrawer" aria-label="Close details">✕</button></div>
     <div class="body" id="dbody"></div>
   </section>
@@ -1137,6 +1156,62 @@ $('drawer').addEventListener('click', e => {
   const x = e.target.closest('[data-expand]'); if (x) { x.hidden = true; document.querySelector(`[data-rest="${x.dataset.expand}"]`).hidden = false; }
 });
 $('closeDrawer').addEventListener('click', () => { $('drawer').hidden = true; reviewOpen = false; claudeOpen = false; });
+
+// ---- resizable drawer: drag the left edge (width) or the bottom edge (height); sizes are remembered.
+// The normal view and the wide view (diffs, code) keep separate widths. On narrow screens the drawer is a
+// bottom sheet and the handle on its top edge sets its height.
+(() => {
+  const dr = $('drawer'), main = dr.parentElement;
+  const narrow = () => matchMedia('(max-width: 760px)').matches;
+  const KEYS = { w: 'prg.drawer.w', wide: 'prg.drawer.wide', h: 'prg.drawer.h', sheet: 'prg.drawer.sheet' };
+  const apply = () => {
+    const w = +store.get(KEYS.w), ww = +store.get(KEYS.wide), hh = +store.get(KEYS.h), sh = +store.get(KEYS.sheet);
+    w ? dr.style.setProperty('--dw', w + 'px') : dr.style.removeProperty('--dw');
+    ww ? dr.style.setProperty('--dwide', ww + 'px') : dr.style.removeProperty('--dwide');
+    if (hh) { dr.style.setProperty('--dh', hh + 'px'); dr.classList.add('sized-h'); } else { dr.style.removeProperty('--dh'); dr.classList.remove('sized-h'); }
+    sh ? dr.style.setProperty('--dsheet', sh + 'px') : dr.style.removeProperty('--dsheet');
+  };
+  const clamp = (v, lo, hi) => Math.round(Math.max(lo, Math.min(hi, v)));
+  const setWidth = px => {
+    const mr = main.getBoundingClientRect();
+    const v = clamp(px, 320, mr.width - 60);
+    store.set(dr.classList.contains('wide') ? KEYS.wide : KEYS.w, String(v)); apply(); return v;
+  };
+  const setHeight = px => {
+    const mr = main.getBoundingClientRect();
+    if (narrow()) { store.set(KEYS.sheet, String(clamp(px, 180, mr.height - 16))); }
+    else { store.set(KEYS.h, String(clamp(px, 220, mr.height - 28))); }
+    apply();
+  };
+  const drag = (grip, axis) => {
+    grip.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation();
+      grip.setPointerCapture(e.pointerId);
+      document.body.classList.add('dresizing', axis === 'x' ? 'dx' : 'dy');
+      const mr = main.getBoundingClientRect(), dt = dr.getBoundingClientRect();
+      const move = ev => {
+        if (axis === 'x') setWidth(mr.right - 14 - ev.clientX);
+        else setHeight(narrow() ? mr.bottom - 8 - ev.clientY : ev.clientY - dt.top);
+      };
+      const up = () => { grip.removeEventListener('pointermove', move); document.body.classList.remove('dresizing', 'dx', 'dy'); };
+      grip.addEventListener('pointermove', move);
+      grip.addEventListener('pointerup', up, { once: true });
+      grip.addEventListener('pointercancel', up, { once: true });
+    });
+    grip.addEventListener('dblclick', () => {
+      if (axis === 'x') store.set(dr.classList.contains('wide') ? KEYS.wide : KEYS.w, '');
+      else store.set(narrow() ? KEYS.sheet : KEYS.h, '');
+      apply();
+    });
+    grip.addEventListener('keydown', e => {
+      const step = e.shiftKey ? 80 : 24, r = dr.getBoundingClientRect();
+      if (axis === 'x' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); setWidth(r.width + (e.key === 'ArrowLeft' ? step : -step)); }
+      if (axis === 'y' && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); setHeight(r.height + ((e.key === 'ArrowDown') !== narrow() ? step : -step)); }
+    });
+  };
+  drag($('dgripX'), 'x'); drag($('dgripY'), 'y');
+  apply();
+})();
 $('overview').addEventListener('click', showOverview);
 
 // ---- file index
