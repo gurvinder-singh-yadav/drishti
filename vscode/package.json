@@ -1,8 +1,8 @@
 {
   "name": "drishti",
   "displayName": "Drishti",
-  "description": "See a pull request \u2014 or your uncommitted work \u2014 as a graph of the functions it changes, with per-symbol diffs, code navigation, batched GitHub reviews and review threads with Claude Code sessions.",
-  "version": "0.1.0",
+  "description": "See a pull request — or your uncommitted work — as a graph of the functions it changes, with per-symbol diffs, code navigation, batched GitHub reviews and review threads with Claude Code sessions.",
+  "version": "0.1.1",
   "publisher": "gurvinder-singh-yadav",
   "private": true,
   "license": "MIT",
@@ -21,11 +21,11 @@
     "commands": [
       {
         "command": "drishti.open",
-        "title": "Drishti: Open PR\u2026"
+        "title": "Drishti: Open PR…"
       },
       {
         "command": "drishti.reviewLocal",
-        "title": "Drishti: Review Local Changes\u2026"
+        "title": "Drishti: Review Local Changes…"
       },
       {
         "command": "drishti.refresh",
